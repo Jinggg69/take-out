@@ -41,6 +41,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.DigestUtils;
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
@@ -76,7 +77,7 @@ class AdminAuthenticationTest {
         context.setServletContext(new MockServletContext());
         context.register(com.junzhou.test.support.DisabledRateLimitConfiguration.class, com.junzhou.ratelimit.LoginAttemptGuard.class, com.junzhou.ratelimit.ClientIpResolver.class);
         context.register(com.junzhou.test.support.LegacyMvcScopeConfiguration.class);
-        context.register(com.junzhou.service.LoginCaptchaService.class, DatabaseConfiguration.class, WebMvcConfiguration.class, EmployeeController.class,
+        context.register(com.junzhou.service.LoginCaptchaService.class, DatabaseConfiguration.class, DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class, EmployeeController.class,
                 JwtTokenAdminInterceptor.class, JwtTokenUserInterceptor.class, GlobalExceptionHandler.class, Probe.class);
         context.refresh();
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));

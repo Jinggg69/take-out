@@ -3,8 +3,8 @@ import com.junzhou.security.*;
 
 import com.junzhou.result.Result;
 import com.junzhou.cache.ScopedCache;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController("adminShopController")
 @RequestMapping("/admin/shop")
-@Api(tags = "店铺相关接口")
+@Tag(name = "店铺相关接口")
 @Slf4j
 public class ShopController {
 
@@ -22,7 +22,7 @@ public class ShopController {
      * 设置店铺营业状态
      */
     @PutMapping("/{status}")
-    @ApiOperation("设置店铺营业状态")
+    @Operation(summary = "设置店铺营业状态")
     @RequireActions({PermissionAction.SHOP_UPDATE})
     public Result setStatus(@PathVariable("status") Integer status) {
         log.info("设置店铺营业状态为：{}", status == 1 ? "营业中" : "打烊中");
@@ -34,7 +34,7 @@ public class ShopController {
      * 获取店铺营业状态
      */
     @GetMapping("/status")
-    @ApiOperation("获取店铺营业状态")
+    @Operation(summary = "获取店铺营业状态")
     @RequireActions({PermissionAction.SHOP_READ})
     public Result<Integer> getStatus() {
         Integer status = (Integer) redisTemplate.opsForValue().get(ScopedCache.shopStatusKey());

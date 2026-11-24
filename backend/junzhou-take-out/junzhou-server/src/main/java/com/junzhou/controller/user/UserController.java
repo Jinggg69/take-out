@@ -8,8 +8,8 @@ import com.junzhou.result.Result;
 import com.junzhou.service.UserService;
 import com.junzhou.utils.JwtUtil;
 import com.junzhou.vo.UserLoginVO;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,7 +22,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/user/user")
-@Api(tags = "C端用户相关接口")
+@Tag(name = "C端用户相关接口")
 @Slf4j
 public class UserController {
     @Autowired
@@ -35,7 +35,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/login")
-    @ApiOperation("微信登录")
+    @Operation(summary = "微信登录")
     public Result<UserLoginVO> login(@RequestBody UserLoginDTO userLoginDTO) {
         //微信登录
         User user = userService.wxLogin(userLoginDTO);

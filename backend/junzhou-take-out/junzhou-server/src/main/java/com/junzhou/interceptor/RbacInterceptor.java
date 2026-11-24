@@ -4,7 +4,7 @@ import com.junzhou.service.RbacService;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import javax.servlet.http.*;
+import jakarta.servlet.http.*;
 @Component public class RbacInterceptor implements HandlerInterceptor {
  private final RbacService rbac;
  public RbacInterceptor(RbacService rbac){this.rbac=rbac;}

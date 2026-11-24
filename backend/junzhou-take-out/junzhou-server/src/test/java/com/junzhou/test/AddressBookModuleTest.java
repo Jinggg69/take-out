@@ -35,6 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 
 import javax.sql.DataSource;
@@ -69,7 +70,7 @@ class AddressBookModuleTest {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
         context.register(com.junzhou.test.support.LegacyMvcScopeConfiguration.class);
-        context.register(WebMvcConfiguration.class, AddressBookTestConfiguration.class);
+        context.register(DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class, AddressBookTestConfiguration.class);
         context.refresh();
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));
         // Match the address_book columns and nullability in database/junzhou.sql.

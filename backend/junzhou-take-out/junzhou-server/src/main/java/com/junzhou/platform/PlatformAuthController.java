@@ -3,7 +3,7 @@ import com.junzhou.result.Result;
 import com.junzhou.vo.EmployeeLoginVO;
 import com.junzhou.properties.JwtProperties;
 import org.springframework.web.bind.annotation.*;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 @RestController
 @RequestMapping("/platform/auth")
 public class PlatformAuthController {

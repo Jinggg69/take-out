@@ -2,7 +2,7 @@ package com.junzhou.payment;
 
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.util.Arrays;
 
 /** Mock mode must be explicitly selected inside an entirely non-production profile set. */

@@ -21,7 +21,7 @@ public class LegacyMvcScopeConfiguration {
     @Bean @Primary public RequestScopeInterceptor legacyScopeStub() throws Exception {
         RequestScopeInterceptor interceptor = mock(RequestScopeInterceptor.class);
         when(interceptor.preHandle(any(), any(), any())).thenAnswer(invocation -> {
-            javax.servlet.http.HttpServletRequest request = invocation.getArgument(0);
+            jakarta.servlet.http.HttpServletRequest request = invocation.getArgument(0);
             Long id = com.junzhou.context.BaseContext.getCurrentId();
             boolean admin = request.getRequestURI().startsWith("/admin/");
             com.junzhou.context.RequestScope.set(new com.junzhou.context.RequestScope(

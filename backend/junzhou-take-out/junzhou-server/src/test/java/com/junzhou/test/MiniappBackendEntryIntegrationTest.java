@@ -23,6 +23,7 @@ import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.bind.annotation.*;
 import javax.sql.DataSource;
@@ -41,7 +42,7 @@ class MiniappBackendEntryIntegrationTest {
     private static final String QR="0123456789abcdef0123456789abcdef";
     @BeforeEach void setup() {
         context=new AnnotationConfigWebApplicationContext(); context.setServletContext(new MockServletContext());
-        context.register(WebMvcConfiguration.class,Config.class); context.refresh();
+        context.register(DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class,Config.class); context.refresh();
         db=new JdbcTemplate(context.getBean(DataSource.class));
         db.execute("create table tenant(id bigint primary key,name varchar(100),status int)");
         db.execute("create table store(id bigint primary key,tenant_id bigint,name varchar(100),status int)");

@@ -1,5 +1,5 @@
 package com.junzhou.security;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.context.request.*;
 /** Request attributes only: no application-owned ThreadLocal or cross-request cache. */
 public final class RbacRequestContext {

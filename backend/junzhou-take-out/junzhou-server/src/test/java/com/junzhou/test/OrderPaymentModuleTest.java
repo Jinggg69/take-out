@@ -66,6 +66,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ExpectedCount;
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
@@ -110,7 +111,7 @@ class OrderPaymentModuleTest {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
         context.register(com.junzhou.test.support.LegacyMvcScopeConfiguration.class, com.junzhou.test.support.DisabledRateLimitConfiguration.class);
-        context.register(WebMvcConfiguration.class, OrderController.class, OrderServiceImpl.class, com.junzhou.service.impl.PickupServiceImpl.class,
+        context.register(DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class, OrderController.class, OrderServiceImpl.class, com.junzhou.service.impl.PickupServiceImpl.class,
                 GlobalExceptionHandler.class, JwtTokenUserInterceptor.class, JwtTokenAdminInterceptor.class,
                 PaymentTestConfiguration.class, WebSocketServer.class, com.junzhou.service.impl.AdminSessionServiceImpl.class, com.junzhou.service.impl.OrderPricingServiceImpl.class,
                 com.junzhou.service.impl.CartAccessServiceImpl.class, ShoppingCartServiceImpl.class);
@@ -1599,7 +1600,7 @@ class OrderPaymentModuleTest {
         mvc.perform(put("/user/order/cancel/10").header("authentication",token())).andExpect(jsonPath("$.code").value(1));
         systemBean(PaymentRecoveryService.class).reconcileOrder(10L);
         assertEquals(6,statusOf(10)); assertEquals(3,paymentState(10));
-        systemBean(PaymentRecoveryService.class).processDue();
+        processDueMockRefund();
         assertEquals("SUCCESS",refundState(10)); assertEquals(2,paymentState(10));
     }
 
@@ -1633,8 +1634,16 @@ class OrderPaymentModuleTest {
     @Test void mockRefundReusesDurableRefundWorker() throws Exception {
         mockOrder(); mockOutcome("SUCCESS").andExpect(jsonPath("$.data.payStatus").value(1));
         mvc.perform(put("/user/order/cancel/10").header("authentication",token())).andExpect(jsonPath("$.code").value(1));
-        systemBean(PaymentRecoveryService.class).processDue();
+        processDueMockRefund();
         assertEquals("SUCCESS",refundState(10)); assertEquals(2,paymentState(10)); assertEquals(0,provider().refundCalls);
+    }
+
+    private void processDueMockRefund() {
+        assertEquals("REQUESTED", refundState(10));
+        // Model a worker polling after the queued timestamp, independent of database rounding.
+        jdbc.update("update refund_request set next_attempt_at=? where order_id=?",
+                LocalDateTime.now().minusSeconds(1), 10L);
+        systemBean(PaymentRecoveryService.class).processDue();
     }
     @Test void mockEndpointCannotChangeRealOrdersOrOtherUsers() throws Exception {
         mockOutcome("SUCCESS").andExpect(status().isForbidden());

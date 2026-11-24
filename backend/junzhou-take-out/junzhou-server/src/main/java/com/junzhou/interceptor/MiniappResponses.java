@@ -2,7 +2,7 @@ package com.junzhou.interceptor;
 
 import com.junzhou.json.JacksonObjectMapper;
 import com.junzhou.result.Result;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 final class MiniappResponses {

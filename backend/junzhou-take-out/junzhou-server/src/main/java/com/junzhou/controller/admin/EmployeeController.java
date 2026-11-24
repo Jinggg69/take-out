@@ -12,12 +12,12 @@ import com.junzhou.result.Result;
 import com.junzhou.service.EmployeeService;
 import com.junzhou.service.AdminSessionService;
 import com.junzhou.vo.EmployeeLoginVO;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * 员工管理
@@ -39,7 +39,7 @@ public class EmployeeController {
 
     @GetMapping("/captcha")
     @RequireActions({})
-    public Result<String> captcha(HttpServletRequest request, javax.servlet.http.HttpServletResponse response) {
+    public Result<String> captcha(HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
         return Result.success(captcha.create(request.getSession()));
     }
@@ -75,7 +75,7 @@ public class EmployeeController {
     }
 
     @PutMapping("/editPassword")
-    @ApiOperation("修改当前登录员工密码")
+    @Operation(summary = "修改当前登录员工密码")
     @RequireActions({})
     public Result<Void> editPassword(@RequestBody PasswordEditDTO passwordEditDTO) {
         employeeService.editPassword(passwordEditDTO);
@@ -83,7 +83,7 @@ public class EmployeeController {
     }
 
     @PostMapping
-    @ApiOperation("新增员工")
+    @Operation(summary = "新增员工")
     @RequireActions({PermissionAction.EMPLOYEE_CREATE})
     public Result save(@RequestBody EmployeeDTO employeeDTO) {
         log.info("新增员工：{}",employeeDTO);
@@ -92,7 +92,7 @@ public class EmployeeController {
     }
 
     @GetMapping("/page")
-    @ApiOperation("员工分页查询")
+    @Operation(summary = "员工分页查询")
     @RequireActions({PermissionAction.EMPLOYEE_READ})
     public Result<PageResult> page(EmployeePageQueryDTO employeePageQueryDTO){
         log.info("员工分页查询，参数为：{}",employeePageQueryDTO);
@@ -101,7 +101,7 @@ public class EmployeeController {
     }
 
     @PostMapping("/status/{status}")
-    @ApiOperation("启用禁用员工账号")
+    @Operation(summary = "启用禁用员工账号")
     @RequireActions({PermissionAction.EMPLOYEE_STATUS})
     public Result startOrStop(@PathVariable Integer status,Long id) {
         log.info("启用禁用员工账号：{}{}",status,id);
@@ -110,7 +110,7 @@ public class EmployeeController {
     }
 
     @GetMapping("/{id}")
-    @ApiOperation("根据id查询员工信息")
+    @Operation(summary = "根据id查询员工信息")
     @RequireActions({PermissionAction.EMPLOYEE_READ})
     public Result<Employee> getById(@PathVariable Long id) {
         log.info("根据id查询员工信息:{}",id);
@@ -119,7 +119,7 @@ public class EmployeeController {
     }
 
     @PutMapping
-    @ApiOperation("编辑员工信息")
+    @Operation(summary = "编辑员工信息")
     @RequireActions({PermissionAction.EMPLOYEE_UPDATE})
     public Result update(@RequestBody EmployeeDTO employeeDTO){
         log.info("编辑员工信息:{}",employeeDTO);

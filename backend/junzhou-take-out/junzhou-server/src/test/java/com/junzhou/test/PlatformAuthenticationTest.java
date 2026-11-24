@@ -3,6 +3,7 @@ package com.junzhou.test;
 import org.junit.jupiter.api.*;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,7 +21,7 @@ class PlatformAuthenticationTest {
   ctx=new AnnotationConfigWebApplicationContext(); ctx.setServletContext(new MockServletContext());
   ctx.register(com.junzhou.test.support.DisabledRateLimitConfiguration.class, com.junzhou.ratelimit.LoginAttemptGuard.class, com.junzhou.ratelimit.ClientIpResolver.class, com.junzhou.service.LoginCaptchaService.class);
   ctx.register(AdminAuthenticationTest.DatabaseConfiguration.class, com.junzhou.test.support.LegacyMvcScopeConfiguration.class,
-    com.junzhou.config.WebMvcConfiguration.class,com.junzhou.controller.admin.EmployeeController.class,
+    DelegatingWebMvcConfiguration.class, com.junzhou.config.WebMvcConfiguration.class,com.junzhou.controller.admin.EmployeeController.class,
     com.junzhou.interceptor.JwtTokenAdminInterceptor.class, com.junzhou.interceptor.JwtTokenUserInterceptor.class,
     com.junzhou.handler.GlobalExceptionHandler.class);
   ctx.register(com.junzhou.platform.PlatformAuthService.class,com.junzhou.platform.PlatformAuthInterceptor.class,com.junzhou.platform.PlatformAuthController.class); ctx.refresh(); db=new JdbcTemplate(ctx.getBean(DataSource.class));

@@ -9,8 +9,8 @@ import com.junzhou.cache.ScopedCache;
 import com.junzhou.context.RequestScope;
 import com.junzhou.service.SetmealService;
 import com.junzhou.vo.SetmealVO;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -20,7 +20,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/admin/setmeal")
-@Api(tags = "套餐相关接口")
+@Tag(name = "套餐相关接口")
 @Slf4j
 public class SetmealController {
     @Autowired
@@ -34,7 +34,7 @@ public class SetmealController {
      * @return
      */
     @PostMapping
-    @ApiOperation("新增套餐")
+    @Operation(summary = "新增套餐")
     @RequireActions({PermissionAction.SETMEAL_CREATE})
     public Result save(@RequestBody SetmealDTO setmealDTO) {
         log.info("新增套餐：{}", setmealDTO);
@@ -50,7 +50,7 @@ public class SetmealController {
      * @return
      */
     @GetMapping("/page")
-    @ApiOperation("套餐分页查询")
+    @Operation(summary = "套餐分页查询")
     @RequireActions({PermissionAction.SETMEAL_READ})
     public Result<PageResult> page(SetmealPageQueryDTO setmealPageQueryDTO) {
         log.info("套餐分页查询：{}", setmealPageQueryDTO);
@@ -64,7 +64,7 @@ public class SetmealController {
      * @return
      */
     @DeleteMapping
-    @ApiOperation("批量删除套餐")
+    @Operation(summary = "批量删除套餐")
     @RequireActions({PermissionAction.SETMEAL_DELETE})
     public Result delete(@RequestParam("ids") List<Long> ids) {
         log.info("批量删除套餐：{}", ids);
@@ -80,7 +80,7 @@ public class SetmealController {
      * @return
      */
     @GetMapping("/{id}")
-    @ApiOperation("根据id查询套餐")
+    @Operation(summary = "根据id查询套餐")
     @RequireActions({PermissionAction.SETMEAL_READ})
     public Result<SetmealVO> getById(@PathVariable Long id) {
         log.info("根据id查询套餐：{}", id);
@@ -94,7 +94,7 @@ public class SetmealController {
      * @return
      */
     @PutMapping
-    @ApiOperation("修改套餐")
+    @Operation(summary = "修改套餐")
     @RequireActions({PermissionAction.SETMEAL_UPDATE})
     public Result update(@RequestBody SetmealDTO setmealDTO) {
         log.info("修改套餐：{}", setmealDTO);
@@ -111,7 +111,7 @@ public class SetmealController {
      * @return
      */
     @PostMapping("/status/{status}")
-    @ApiOperation("套餐起售、停售")
+    @Operation(summary = "套餐起售、停售")
     @RequireActions({PermissionAction.SETMEAL_STATUS})
     public Result startOrStop(@PathVariable Integer status, @RequestParam Long id) {
         log.info("套餐起售停售：status={}, id={}", status, id);

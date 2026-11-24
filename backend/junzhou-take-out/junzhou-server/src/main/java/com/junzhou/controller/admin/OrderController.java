@@ -11,8 +11,8 @@ import com.junzhou.service.OrderService;
 import com.junzhou.service.PaymentRecoveryService;
 import com.junzhou.vo.OrderStatisticsVO;
 import com.junzhou.vo.OrderVO;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController("adminOrderController")
 @RequestMapping("/admin/order")
-@Api(tags = "商家端订单管理接口")
+@Tag(name = "商家端订单管理接口")
 @Slf4j
 public class OrderController {
     @Autowired
@@ -58,7 +58,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/refund/retry")
-    @ApiOperation("按原退款单号核验或重试已有退款")
+    @Operation(summary = "按原退款单号核验或重试已有退款")
     @RequireActions({PermissionAction.ORDER_REFUND})
     public Result<Void> retryRefund(@PathVariable Long id) {
         refundWorker.retry(id);
@@ -71,7 +71,7 @@ public class OrderController {
      * @return 订单分页结果
      */
     @GetMapping("/conditionSearch")
-    @ApiOperation("订单搜索")
+    @Operation(summary = "订单搜索")
     @RequireActions({PermissionAction.ORDER_READ})
     public Result<PageResult> conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO) {
         log.info("订单条件分页查询：{}", ordersPageQueryDTO);
@@ -84,7 +84,7 @@ public class OrderController {
      * @return 待接单、待派送和派送中的订单数量
      */
     @GetMapping("/statistics")
-    @ApiOperation("统计待接单、待派送、派送中的订单数量")
+    @Operation(summary = "统计待接单、待派送、派送中的订单数量")
     @RequireActions({PermissionAction.ORDER_READ})
     public Result<OrderStatisticsVO> statistics() {
         log.info("统计各状态订单数量");
@@ -98,7 +98,7 @@ public class OrderController {
      * @return 订单和订单明细
      */
     @GetMapping("/details/{id}")
-    @ApiOperation("查询订单详情")
+    @Operation(summary = "查询订单详情")
     @RequireActions({PermissionAction.ORDER_READ})
     public Result<OrderVO> details(@PathVariable Long id) {
         log.info("查询订单详情：{}", id);
@@ -112,7 +112,7 @@ public class OrderController {
      * @return 操作结果
      */
     @PutMapping("/confirm")
-    @ApiOperation("接单")
+    @Operation(summary = "接单")
     @RequireActions({PermissionAction.ORDER_ACCEPT})
     public Result<Void> confirm(@RequestBody OrdersConfirmDTO ordersConfirmDTO) {
         log.info("接单：{}", ordersConfirmDTO);
@@ -126,7 +126,7 @@ public class OrderController {
      * @return 操作结果
      */
     @PutMapping("/rejection")
-    @ApiOperation("拒单")
+    @Operation(summary = "拒单")
     @RequireActions({PermissionAction.ORDER_REJECT, PermissionAction.ORDER_REFUND})
     public Result<Void> rejection(@RequestBody OrdersRejectionDTO ordersRejectionDTO) {
         log.info("拒单：{}", ordersRejectionDTO);
@@ -140,7 +140,7 @@ public class OrderController {
      * @return 操作结果
      */
     @PutMapping("/cancel")
-    @ApiOperation("商家取消订单")
+    @Operation(summary = "商家取消订单")
     @RequireActions({PermissionAction.ORDER_CANCEL, PermissionAction.ORDER_REFUND})
     public Result<Void> cancel(@RequestBody OrdersCancelDTO ordersCancelDTO) {
         log.info("商家取消订单：{}", ordersCancelDTO);
@@ -154,7 +154,7 @@ public class OrderController {
      * @return 操作结果
      */
     @PutMapping("/delivery/{id}")
-    @ApiOperation("派送订单")
+    @Operation(summary = "派送订单")
     @RequireActions({PermissionAction.ORDER_DELIVER})
     public Result<Void> delivery(@PathVariable Long id) {
         log.info("派送订单：{}", id);
@@ -168,7 +168,7 @@ public class OrderController {
      * @return 操作结果
      */
     @PutMapping("/complete/{id}")
-    @ApiOperation("完成订单")
+    @Operation(summary = "完成订单")
     @RequireActions({PermissionAction.ORDER_COMPLETE})
     public Result<Void> complete(@PathVariable Long id) {
         log.info("完成订单：{}", id);

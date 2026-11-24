@@ -106,7 +106,7 @@
 
 | 层级 | 当前技术 |
 | --- | --- |
-| 后端 | Java、Spring Boot 2.7.3、Spring MVC、Spring 事务与 AOP |
+| 后端 | Java 21、Spring Boot 3.5.16、Spring MVC、Spring 事务与 AOP |
 | 数据访问 | MyBatis XML / 注解 SQL、PageHelper、Druid、MySQL |
 | 缓存 | Spring Data Redis、Spring Cache |
 | 认证与消息 | JWT、自定义拦截器、WebSocket、Spring 定时任务 |
@@ -116,7 +116,7 @@
 | 测试 | JUnit、Spring Test、部分 H2 集成测试、Node.js 测试 |
 | 部署配套 | 生产环境需配置静态资源托管与接口代理 |
 
-后端已统一为 Java 8 字节码目标，移除子模块 `source/target=9` 覆盖。本次在 JDK 25.0.3、Maven 3.9.11 上完成测试和打包，并核对 class major version 为 52；其他 JDK 环境尚未逐一验证。
+三个后端模块统一以 Java 21 为 Maven 编译目标（`--release 21`，class major version 65）。推荐用 JDK 21 构建和运行。已在 OpenJDK 21.0.13.1 和 Maven 3.9.11 上验证打包、启动和全量测试。Spring Boot 3.5.16 是 3.5 系列最后一个开源维护版本。
 
 ## 项目结构
 
@@ -150,7 +150,7 @@ take-out/
 
 ### 1. 准备环境与数据库
 
-- 安装 JDK、Maven 和 MySQL；本机已验证版本见上述说明。
+- 安装 JDK 21、Maven 3.6.3 或更新版本和 MySQL。构建前用 `mvn -version` 确认 Maven 使用正确的 JDK。
 - 新管理端要求 Node.js `>=22.18.0`，具体依赖以其 `package.json` 和锁文件为准。
 - 准备 Redis；小程序使用 HBuilderX 与微信开发者工具。
 - 支付、图片上传和配送范围校验分别需要微信支付、OSS、百度地图配置。
@@ -170,7 +170,7 @@ take-out/
 | 配置范围 | 配置项或环境变量 |
 | --- | --- |
 | MySQL | `sky.datasource.driver-class-name`、`host`、`port`、`database`、`username`、`password` |
-| Redis | `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`、`REDIS_DATABASE`；本地脚本说明使用 `sky.redis.password` 作为密码回退配置 |
+| Redis | Boot 3.5 使用 `spring.data.redis.*`。项目继续读取 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`、`REDIS_DATABASE`，密码可回退到 `sky.redis.password` |
 | 配送范围 | `SHOP_ADDRESS`、`BAIDU_MAP_AK` |
 | OSS | `ALI_OSS_ENDPOINT`、`ALI_OSS_REGION`、`ALI_OSS_ACCESS_KEY_ID`、`ALI_OSS_ACCESS_KEY_SECRET`、`ALI_OSS_BUCKET_NAME` |
 | 微信登录与支付 | `sky.wechat` 下的应用、商户、证书、密钥和通知地址，具体环境变量见主配置 |
@@ -196,7 +196,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\redis.ps1 status
 java -jar backend/junzhou-take-out/junzhou-server/target/junzhou-server-1.0-SNAPSHOT.jar --spring.config.additional-location=optional:file:backend/junzhou-take-out/junzhou-server/src/main/resources/
 ```
 
-默认端口为 `8080`，Knife4j 接口文档入口为 `http://localhost:8080/doc.html`。上述构建入口会运行测试；已有缓存且不需下载时可追加 `-Offline`。它支持 PATH、MAVEN_HOME、IntelliJ 自带 Maven 或显式 `-MavenPath`，详见开发说明。
+默认端口为 `8080`。Swagger UI 入口是 [`/doc.html`](http://localhost:8080/doc.html)，OpenAPI 3 JSON 位于 [`/v3/api-docs`](http://localhost:8080/v3/api-docs)。上述构建入口会运行测试，已有缓存时可追加 `-Offline`。它支持 PATH、MAVEN_HOME、IntelliJ 内置 Maven 或显式 `-MavenPath`。
+
+从 2.7.3 升级时，将外部配置中的 `spring.redis.*` 改为 `spring.data.redis.*`。先用独立 MySQL 和 Redis 启动候选 JAR，验收登录、下单、订单提醒、支付回调和图片上传。仅升级 Spring Boot 不需要执行数据库迁移。从 `database/junzhou.sql` 初始化的联调库需补齐已有的[支付账户迁移](database/migrations/20261103_02_payment_account.sql)和[商家与门店发现迁移](database/migrations/20261112_01_merchant_discovery.sql)。模拟支付还需要[模拟支付表](database/migrations/20261112_02_mock_payment.sql)，将 `PAYMENT_CHANNEL` 设为 `mock`，并使用 `test`、`dev` 或 `demo` profile。环境有专用凭据时，再验证微信支付和 OSS。
+
+回滚时暂停流量，使用上一个发布 JAR，或从[升级前的 Git 提交](backend/junzhou-take-out/SPRING_BOOT_3_5_JAVA_21_UPGRADE_PLAN.md)重新构建。恢复该版本的启动参数和外部配置，包括 2.7 的 `spring.redis.*` 前缀。保留现有 MySQL 和 Redis 数据，确认旧版启动、登录、订单读取及支付通知可达后再恢复流量。
 
 ### 4. 启动 Vue 3 管理端
 

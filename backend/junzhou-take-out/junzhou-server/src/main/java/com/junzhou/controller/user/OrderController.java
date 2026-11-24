@@ -9,8 +9,8 @@ import com.junzhou.vo.OrderPaymentVO;
 import com.junzhou.vo.OrderSubmitVO;
 import com.junzhou.vo.OrderVO;
 import com.junzhou.vo.OrderQuoteVO;
-import io.swagger.annotations.Api;
-import io.swagger.annotations.ApiOperation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController("userOrderController")
 @RequestMapping("/user/order")
-@Api(tags = "用户端订单接口")
+@Tag(name = "用户端订单接口")
 @Slf4j
 public class OrderController {
 
@@ -35,7 +35,7 @@ public class OrderController {
     private OrderService orderService;
 
     @GetMapping("/queryOrdersCheckStatus")
-    @ApiOperation("查询当前用户的退款相关订单")
+    @Operation(summary = "查询当前用户的退款相关订单")
     public Result<PageResult> refundHistory(@RequestParam(defaultValue="1") int page,
                                           @RequestParam(defaultValue="10") int pageSize,
                                           @RequestParam(defaultValue="2") Integer payStatus) {
@@ -44,7 +44,7 @@ public class OrderController {
     }
 
     @GetMapping("/quote")
-    @ApiOperation("获取当前用户购物车的结算报价")
+    @Operation(summary = "获取当前用户购物车的结算报价")
     public Result<OrderQuoteVO> quote(@RequestParam(required = false) String fulfillmentType,
         @RequestParam(required = false) Long couponId, @RequestParam(defaultValue="0") long points,
         @RequestParam(defaultValue="false") boolean useBalance) {
@@ -59,7 +59,7 @@ public class OrderController {
      * @return 历史订单分页结果
      */
     @GetMapping("/historyOrders")
-    @ApiOperation("分页查询当前用户历史订单")
+    @Operation(summary = "分页查询当前用户历史订单")
     public Result<PageResult> historyOrders(@RequestParam(defaultValue = "1") int page,
                                            @RequestParam(defaultValue = "10") int pageSize,
                                            @RequestParam(required = false) Integer status) {
@@ -74,7 +74,7 @@ public class OrderController {
      * @return 订单和订单明细
      */
     @GetMapping("/orderDetail/{id}")
-    @ApiOperation("查询当前用户订单详情")
+    @Operation(summary = "查询当前用户订单详情")
     public Result<OrderVO> orderDetail(@PathVariable Long id) {
         log.info("查询当前用户订单详情：{}", id);
         OrderVO orderVO = orderService.userOrderDetail(id);
@@ -87,7 +87,7 @@ public class OrderController {
      * @return 操作结果
      */
     @PutMapping("/cancel/{id}")
-    @ApiOperation("用户取消订单")
+    @Operation(summary = "用户取消订单")
     public Result<Void> cancel(@PathVariable Long id) {
         log.info("用户取消订单：{}", id);
         orderService.userCancelById(id);
@@ -100,7 +100,7 @@ public class OrderController {
      * @return 操作结果
      */
     @PostMapping("/repetition/{id}")
-    @ApiOperation("再来一单，将历史订单商品加入购物车")
+    @Operation(summary = "再来一单，将历史订单商品加入购物车")
     public Result<Void> repetition(@PathVariable Long id) {
         log.info("再来一单：{}", id);
         orderService.repetition(id);
@@ -113,7 +113,7 @@ public class OrderController {
      * @return 订单提交结果
      */
     @PostMapping("/submit")
-    @ApiOperation("用户下单")
+    @Operation(summary = "用户下单")
     public Result<OrderSubmitVO> submit(@RequestBody OrdersSubmitDTO ordersSubmitDTO) {
         log.info("用户端订单提交：{}", ordersSubmitDTO);
         OrderSubmitVO orderSubmitVO = orderService.orderSubmit(ordersSubmitDTO);
@@ -127,7 +127,7 @@ public class OrderController {
      * @throws Exception 微信支付调用异常
      */
     @PutMapping("/payment")
-    @ApiOperation("订单支付")
+    @Operation(summary = "订单支付")
     public Result<OrderPaymentVO> payment(@RequestBody OrdersPaymentDTO ordersPaymentDTO) throws Exception {
         log.info("订单支付：{}", ordersPaymentDTO);
         OrderPaymentVO orderPaymentVO = orderService.payment(ordersPaymentDTO);
@@ -135,7 +135,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/payment/confirm")
-    @ApiOperation("主动核查当前用户订单支付结果")
+    @Operation(summary = "主动核查当前用户订单支付结果")
     public Result<OrderVO> confirmPayment(@PathVariable Long id) {
         return Result.success(orderService.confirmPayment(id));
     }
@@ -146,7 +146,7 @@ public class OrderController {
      * @return 操作结果
      */
     @GetMapping("/reminder/{id}")
-    @ApiOperation("用户催单")
+    @Operation(summary = "用户催单")
     public Result reminder(@PathVariable("id") Long id){
         orderService.reminder(id);
         return Result.success();

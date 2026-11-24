@@ -18,6 +18,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import java.util.*;
@@ -33,7 +34,7 @@ class RequestScopeMvcTest {
     @BeforeEach void setup() {
         ctx = new AnnotationConfigWebApplicationContext();
         ctx.setServletContext(new MockServletContext());
-        ctx.register(WebMvcConfiguration.class, Config.class);
+        ctx.register(DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class, Config.class);
         ctx.refresh();
         mapper = ctx.getBean(TenantScopeMapper.class);
         when(mapper.isLegacySingleStore()).thenReturn(1);

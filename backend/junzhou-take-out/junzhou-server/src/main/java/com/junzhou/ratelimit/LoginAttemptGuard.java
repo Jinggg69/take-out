@@ -4,7 +4,7 @@ import com.junzhou.dto.EmployeeLoginDTO;
 import com.junzhou.vo.EmployeeLoginVO;
 import com.junzhou.exception.*;
 import org.springframework.stereotype.Component;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.function.Supplier;
 
 @Component

@@ -4,11 +4,11 @@ import com.junzhou.annotation.MiniappEntry;
 import com.junzhou.dto.MerchantSummaryDTO;
 import com.junzhou.result.*;
 import com.junzhou.service.MerchantDiscoveryService;
-import io.swagger.annotations.Api;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@Api(tags = "小程序公开商家发现")
+@Tag(name = "小程序公开商家发现")
 @RequestMapping("/user/merchants")
 @MiniappEntry(MiniappEntry.Scope.PUBLIC)
 public class MerchantDiscoveryController {

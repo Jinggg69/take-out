@@ -93,7 +93,7 @@ class EmployeePasswordTest {
         ReflectionTestUtils.setField(interceptor, "adminSessionService", sessions);
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler())
                 .addInterceptors(interceptor, new org.springframework.web.servlet.HandlerInterceptor() {
-                    @Override public boolean preHandle(javax.servlet.http.HttpServletRequest request, javax.servlet.http.HttpServletResponse response, Object handler) {
+                    @Override public boolean preHandle(jakarta.servlet.http.HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response, Object handler) {
                         RequestScope.set(new RequestScope(BaseContext.getCurrentId(),null,1L,1L,Collections.singleton(1L))); return true;
                     }
                 }).build();

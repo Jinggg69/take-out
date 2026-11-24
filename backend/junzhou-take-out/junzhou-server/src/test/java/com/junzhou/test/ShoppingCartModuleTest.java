@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 
 import javax.sql.DataSource;
@@ -49,7 +50,7 @@ class ShoppingCartModuleTest {
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
         context.register(com.junzhou.test.support.LegacyMvcScopeConfiguration.class, com.junzhou.test.support.DisabledRateLimitConfiguration.class);
-        context.register(OrderPaymentModuleTest.PaymentTestConfiguration.class, WebMvcConfiguration.class,
+        context.register(OrderPaymentModuleTest.PaymentTestConfiguration.class, DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class,
                 ShoppingCartController.class, ShoppingCartServiceImpl.class, OrderServiceImpl.class, com.junzhou.service.impl.PickupServiceImpl.class,
                 com.junzhou.service.impl.OrderPricingServiceImpl.class, GlobalExceptionHandler.class, JwtTokenUserInterceptor.class,
                 JwtTokenAdminInterceptor.class, com.junzhou.service.impl.AdminSessionServiceImpl.class, WebSocketServer.class, com.junzhou.service.impl.CartAccessServiceImpl.class);

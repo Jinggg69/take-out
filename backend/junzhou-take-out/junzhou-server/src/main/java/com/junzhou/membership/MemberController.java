@@ -10,7 +10,7 @@ public class MemberController {
  @GetMapping("/me") public Result<?> me(){return Result.success(s.profile());}
  @PostMapping("/join") public Result<?> join(@RequestBody Map<String,Object>b){return Result.success(s.join(b));}
  @PutMapping("/profile") public Result<?> profile(@RequestBody Map<String,Object>b){s.updateOwn(b);return Result.success(s.profile());}
- @GetMapping({"/points","/wallet","/orders","/coupons","/recharges"}) public Result<?> history(javax.servlet.http.HttpServletRequest req,@RequestParam Map<String,String>q){return Result.success(s.ownHistory(req.getRequestURI().substring(req.getRequestURI().lastIndexOf('/')+1),q));}
+ @GetMapping({"/points","/wallet","/orders","/coupons","/recharges"}) public Result<?> history(jakarta.servlet.http.HttpServletRequest req,@RequestParam Map<String,String>q){return Result.success(s.ownHistory(req.getRequestURI().substring(req.getRequestURI().lastIndexOf('/')+1),q));}
  @GetMapping("/recharge-plans") public Result<?> plans(){com.junzhou.context.RequestScope.requireUserId();return Result.success(s.config("recharge-plans",true));}
  @GetMapping("/coupon-center") public Result<?> center(@RequestParam Map<String,String>q){return Result.success(s.center(q));}
  @PostMapping("/coupons/{id}/claim") public Result<?> claim(@PathVariable long id,@RequestBody Map<String,Object>b){return Result.success(s.claim(id,b,false));}

@@ -5,7 +5,7 @@ import com.junzhou.properties.JwtProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.dao.DataAccessException;
 import org.springframework.web.servlet.HandlerInterceptor;
-import javax.servlet.http.*;
+import jakarta.servlet.http.*;
 @Component
 public class PlatformAuthInterceptor implements HandlerInterceptor {
  private final PlatformAuthService auth;private final JwtProperties jwt;

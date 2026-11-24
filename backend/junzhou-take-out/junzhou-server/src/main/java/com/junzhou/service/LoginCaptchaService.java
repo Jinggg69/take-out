@@ -3,7 +3,7 @@ package com.junzhou.service;
 import org.springframework.stereotype.Service;
 import com.junzhou.exception.LoginFailedException;
 
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpSession;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
