@@ -25,8 +25,8 @@ npm run dev:mp-weixin
 微信开发者工具导入 `unpackage/dist/dev/mp-weixin`。正式编译：
 
 ```powershell
+$env:VITE_MINIAPP_API_BASE_URL = 'https://YOUR-API-DOMAIN'
 npm run build:mp-weixin
-node scripts/check-mp-artifact.mjs
 ```
 
 正式产物位于 `unpackage/dist/build/mp-weixin`，可直接导入微信开发者工具。检查脚本核对商家入口、四栏页面、图标及2 MiB主包预算。旧版大品牌图保留在 `design/legacy`，不进入运行包。
@@ -48,7 +48,7 @@ npm run build:h5
 
 接口协议见 [小程序入口接口](../api/小程序入口接口.md)。先发布第二步后端，并按 [数据库迁移说明](../database/migrations/README.md) 执行 `20261112_01_merchant_discovery.sql`，再运行本小程序。
 
-- `utils/env.js` 默认 `http://localhost:8080`；真机需改成设备可访问的服务地址，发布时配置微信合法请求域名。
+- 开发时默认访问 `http://localhost:8080`。真机联调可通过 `VITE_MINIAPP_API_BASE_URL` 指定设备可访问的源站。正式构建可在环境变量或 `.env.production.local` 中设置已登记的纯 HTTPS 源站。
 - 保留现有 `manifest.json` AppID；请使用自己有权限的微信应用。
 - `public` 请求不带登录或门店，`identity` 请求带用户认证，`store` 请求必须有服务端验证过的门店。未选店不会回退到ID1。
 - Pinia使用实际 actions 和状态，不保留 Vuex 的 `commit/state` 兼容层。`$appStore` 是注入交易 Options API 页面的真实 Pinia 实例。

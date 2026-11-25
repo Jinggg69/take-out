@@ -1,0 +1,49 @@
+# Loaded alongside the application.yml embedded in the server JAR.
+server:
+  address: 127.0.0.1
+  port: 8080
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: '127\.0\.0\.1'
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto
+
+spring:
+  datasource:
+    druid:
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      url: "jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&sslMode=${DB_SSL_MODE:VERIFY_IDENTITY}"
+      username: ${DB_USERNAME}
+      password: ${DB_PASSWORD}
+      stat-view-servlet:
+        enabled: false
+  data:
+    redis:
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD}
+      ssl:
+        enabled: ${REDIS_TLS:false}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    com.junzhou.mapper: info
+    com.junzhou.controller: warn
+    com.junzhou.service: warn
+
+sky:
+  report-cache:
+    namespace: ${REPORT_CACHE_NAMESPACE:prod}
+  rate-limit:
+    namespace: ${RATE_LIMIT_NAMESPACE:prod}
+  payment:
+    channel: wechat
+  wechat:
+    appid: ${WECHAT_APPID}
+    secret: ${WECHAT_SECRET}

@@ -5,4 +5,7 @@ weixin-uniapp/pages/common/simple-address/city-data/*.js linguist-detectable=fal
 # Bundled third-party components and libraries.
 weixin-uniapp/uni_modules/** linguist-vendored
 weixin-uniapp/utils/lib/dayjs.min.js linguist-vendored
+
+# Linux release files must survive Windows checkouts with Unix line endings.
+deploy/** text eol=lf
 frontend/junzhou-admin-vue3/src/vendor/** linguist-vendored

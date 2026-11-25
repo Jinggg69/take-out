@@ -1,0 +1,25 @@
+[Unit]
+Description=Junzhou ordering backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=junzhou
+Group=junzhou
+WorkingDirectory=/opt/junzhou/current
+EnvironmentFile=/etc/junzhou/junzhou.env
+ExecStartPre=/usr/bin/test -r /etc/junzhou/application-prod.yml
+ExecStartPre=/usr/bin/python3 /opt/junzhou/current/deploy/config/check-config.py
+ExecStart=/usr/bin/java -Duser.timezone=Asia/Shanghai -jar /opt/junzhou/current/backend/junzhou-server.jar --spring.profiles.active=prod --spring.config.additional-location=file:/etc/junzhou/ --server.address=127.0.0.1 --server.port=8080
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

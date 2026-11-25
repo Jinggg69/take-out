@@ -1,0 +1,57 @@
+# Install inside the http context (Ubuntu/Debian: /etc/nginx/conf.d/junzhou.conf).
+map $http_upgrade $junzhou_connection {
+    default upgrade;
+    '' close;
+}
+log_format junzhou '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
+                   '$status $body_bytes_sent $request_time';
+
+server {
+    listen 80;
+    server_name __DOMAIN__;
+    access_log /var/log/nginx/junzhou-access.log junzhou;
+    return 308 https://__DOMAIN__$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name __DOMAIN__;
+    ssl_certificate /etc/junzhou/tls/fullchain.pem;
+    ssl_certificate_key /etc/junzhou/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log /var/log/nginx/junzhou-access.log junzhou;
+    server_tokens off;
+    root /opt/junzhou/current/admin;
+    index index.html;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host __DOMAIN__;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host __DOMAIN__;
+    proxy_set_header Forwarded "";
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $junzhou_connection;
+
+    # The admin router uses URL fragments. Only serve files from the release.
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ =404;
+    }
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+    location /api/ {
+        client_max_body_size 10m;
+        proxy_pass http://127.0.0.1:8080/admin/;
+    }
+    location /user/     { proxy_pass http://127.0.0.1:8080; }
+    location /platform/ { proxy_pass http://127.0.0.1:8080; }
+    location = /notify/paySuccess    { proxy_pass http://127.0.0.1:8080; }
+    location = /notify/refundSuccess { proxy_pass http://127.0.0.1:8080; }
+    location /ws/ {
+        proxy_read_timeout 1h;
+        proxy_pass http://127.0.0.1:8080;
+    }
+}

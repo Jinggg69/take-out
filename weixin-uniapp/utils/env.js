@@ -1,3 +1,3 @@
 
-// 本地开发接口地址；真机联调或发布时替换为可访问的后端地址。
-export const baseUrl = 'http://localhost:8080'
+// Vite injects the validated origin. Standalone Node integration tests use the local server.
+export const baseUrl = typeof __MINIAPP_API_ORIGIN__ === 'undefined' ? 'http://localhost:8080' : __MINIAPP_API_ORIGIN__

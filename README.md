@@ -220,7 +220,7 @@ npm run dev
 
 1. 使用 HBuilderX 打开 `weixin-uniapp`。
 2. 在小程序配置中设置自己的 AppID，并与后端微信应用配置保持一致。
-3. 在 `weixin-uniapp/utils/env.js` 设置 API 地址，当前源码默认 `http://localhost:8080`。
+3. 开发默认请求本机 8080。真机联调与发布请设置 `VITE_MINIAPP_API_BASE_URL` 为设备可访问的 HTTPS 源站，并按[发布说明](deploy/README.md)构建。
 4. 使用微信开发者工具运行，并按实际环境配置请求域名及相关能力。
 
 真机不能通过 `localhost` 访问开发电脑，需要改用设备可访问的后端地址。小程序已升级 Vue 3 + Pinia，可用 HBuilderX 或本目录的 npm 脚本编译；开发执行 `npm run dev:mp-weixin`，正式产物执行 `npm run build:mp-weixin`，微信开发者工具导入相应 `unpackage/dist/` 目录。
@@ -229,7 +229,7 @@ npm run dev
 
 本地使用 Vite 开发管理端、Spring Boot 提供接口时，不要求启动 Nginx。小程序也可以直接请求后端。
 
-仓库不再包含 Nginx 程序、配置及旧管理端静态资源。新管理端构建产物需要部署到实际的静态资源目录；部署入口需将 `/api/` 转发至后端 `/admin/`，并按需代理 `/user/` 和 `/ws/`。
+Linux 单机发布包内提供 Nginx HTTPS 配置、systemd 服务和版本切换脚本。`/api/` 转发至后端 `/admin/`，小程序、平台后台、订单提醒和微信通知使用各自的后端路由。构建命令、生产配置及上线验收见[发布说明](deploy/README.md)。
 
 生产环境可以使用 Nginx 或其他部署入口处理静态资源、HTTPS 和请求转发。租户识别、RBAC 和数据隔离仍由后端负责。
 
