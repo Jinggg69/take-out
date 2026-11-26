@@ -1,5 +1,7 @@
 package com.junzhou.test;
 
+import com.junzhou.service.impl.StoreSettingsServiceImpl;
+
 import com.junzhou.context.RequestScope;
 import com.junzhou.entity.StoreSettings;
 import com.junzhou.exception.OrderBusinessException;
@@ -31,7 +33,7 @@ class StoreSettingsContactPhoneTest {
         RequestScope.set(new RequestScope(42L,null,1L,11L,Collections.singleton(11L)));
         try(SqlSession session = bean.getObject().openSession(true)) {
             StoreSettingsMapper mapper = session.getMapper(StoreSettingsMapper.class);
-            StoreSettingsService service = new StoreSettingsService(); ReflectionTestUtils.setField(service,"mapper",mapper);
+            StoreSettingsService service = new StoreSettingsServiceImpl(); ReflectionTestUtils.setField(service,"mapper",mapper);
             RedisTemplate redis = mock(RedisTemplate.class,RETURNS_DEEP_STUBS); when(redis.opsForValue().get(anyString())).thenReturn(null);
             ReflectionTestUtils.setField(service,"redisTemplate",redis);
             StoreSettings settings = payload(service.current()); settings.setContactPhone(" 0719-1234567 "); service.save(settings);

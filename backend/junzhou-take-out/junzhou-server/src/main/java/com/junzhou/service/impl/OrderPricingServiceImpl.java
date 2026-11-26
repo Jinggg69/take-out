@@ -34,11 +34,12 @@ public class OrderPricingServiceImpl implements OrderPricingService {
     @Autowired private SetmealMapper setmealMapper;
     @Autowired private SetmealDishMapper setmealDishMapper;
 
-    /** {@inheritDoc} */
+    /** 按当前购物车、履约方式和可用优惠计算订单报价。 */
     @Transactional(readOnly = true)
     @Override
     public OrderQuoteVO quote() { return quote(null); }
 
+    /** 按当前购物车、履约方式和可用优惠计算订单报价。 */
     @Transactional(readOnly = true)
     @Override
     public OrderQuoteVO quote(String fulfillmentType) {
@@ -81,17 +82,19 @@ public class OrderPricingServiceImpl implements OrderPricingService {
         return result;
     }
 
-    /** {@inheritDoc} */
+    /** 按当前商品配置刷新购物车条目的计价信息。 */
     @Override
     public ShoppingCart refreshItem(ShoppingCart row) {
         requireOpenStore();
         return priceAvailableItem(row);
     }
 
+    /** 确认门店当前营业并返回有效配置。 */
     private void requireOpenStore() {
         storeSettings.requireOpen();
     }
 
+    /** 读取在售商品的最新价格。 */
     private ShoppingCart priceAvailableItem(ShoppingCart row) {
         ShoppingCart item = new ShoppingCart();
         BeanUtils.copyProperties(row, item);

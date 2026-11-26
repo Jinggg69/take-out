@@ -15,6 +15,7 @@ public class DiningServiceImpl implements DiningService {
     @org.springframework.beans.factory.annotation.Autowired(required=false) private com.junzhou.membership.MembershipCheckoutService members;
     private final DiningMapper mapper;
     private final com.junzhou.mapper.OrderMapper orders;
+    /** 初始化服务及其依赖。 */
     public DiningServiceImpl(DiningMapper mapper,com.junzhou.mapper.OrderMapper orders){this.mapper=mapper;this.orders=orders;}
     /** 按类型、支付和履约前置条件完成堂食订单。 */
     @Override @Transactional public void complete(Long id){
@@ -22,10 +23,15 @@ public class DiningServiceImpl implements DiningService {
         if(id==null || id<=0 || orders.dineComplete(id)!=1)throw new OrderBusinessException("堂食订单尚未接单、已完成或支付退款状态异常");
         if(members!=null) members.complete(orders.getByIdForUpdate(id));
     }
+    /** 获取当前堂食操作的租户编号。 */
     private Long tenant(){return RequestScope.requireTenantId();}
+    /** 获取当前堂食操作的门店编号。 */
     private Long store(){return RequestScope.requireStoreId();}
+    /** 生成用于桌码和桌次凭证的随机值。 */
     private String random(){return UUID.randomUUID().toString().replace("-","");}
+    /** 构建桌台或桌次校验失败异常。 */
     private OrderBusinessException invalid(){return new OrderBusinessException("桌码或桌次已失效，请重新扫码确认");}
+    /** 锁定桌台记录以串行化桌次变更。 */
     private DiningTable lock(Long id){
         if(id==null || id<=0)throw invalid();
         DiningTable table=mapper.lock(tenant(),store(),id);if(table==null)throw invalid();return table;

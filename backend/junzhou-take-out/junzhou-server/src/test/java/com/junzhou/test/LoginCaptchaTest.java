@@ -1,11 +1,13 @@
 package com.junzhou.test;
+
+import com.junzhou.service.impl.LoginCaptchaServiceImpl;
 import com.junzhou.service.LoginCaptchaService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 import static org.junit.jupiter.api.Assertions.*;
 class LoginCaptchaTest {
  @Test void imageAndSingleUse() {
-  LoginCaptchaService service = new LoginCaptchaService();
+  LoginCaptchaService service = new LoginCaptchaServiceImpl();
   MockHttpSession session = new MockHttpSession();
   assertTrue(service.create(session).startsWith("data:image/png;base64,"));
   String answer = (String) session.getAttribute("login.captcha");
@@ -13,7 +15,7 @@ class LoginCaptchaTest {
   assertThrows(RuntimeException.class, () -> service.verify(session, answer));
  }
  @Test void rejectsWrongExpiredAndMissing() {
-  LoginCaptchaService service = new LoginCaptchaService();
+  LoginCaptchaService service = new LoginCaptchaServiceImpl();
   MockHttpSession session = new MockHttpSession();
   service.create(session);
   assertThrows(RuntimeException.class, () -> service.verify(session, "wrong"));

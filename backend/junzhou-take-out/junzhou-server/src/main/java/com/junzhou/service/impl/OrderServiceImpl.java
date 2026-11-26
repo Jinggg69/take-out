@@ -90,10 +90,13 @@ public class OrderServiceImpl implements OrderService {
     @Autowired
     private WebSocketServer webSocketServer;
 
+    /** 按当前门店、购物车和履约参数计算订单报价。 */
     @Override
     public OrderQuoteVO quote() { return quote(null,null,0,false); }
+    /** 按当前门店、购物车和履约参数计算订单报价。 */
     @Override
     public OrderQuoteVO quote(String type) { return quote(type,null,0,false); }
+    /** 按当前门店、购物车和履约参数计算订单报价。 */
     @Override public OrderQuoteVO quote(String type,Long couponId,long points,boolean useBalance) {
         OrderQuoteVO quote=orderPricingService.quote(type);
         if(members!=null) {
@@ -145,6 +148,7 @@ public class OrderServiceImpl implements OrderService {
         return transaction.execute(status -> submitValidated(ordersSubmitDTO, fingerprint, checkedAddress, settings));
     }
 
+    /** 按提交编号查找可复用的历史下单结果。 */
     private OrderSubmitVO previousSubmission(Long userId, OrdersSubmitDTO input, String fingerprint) {
         if (input.getClientRequestId() == null) return null;
         Orders existing = orderMapper.getBySubmission(userId, input.getClientRequestId());
@@ -174,6 +178,7 @@ public class OrderServiceImpl implements OrderService {
                 .externalPayAmount(com.junzhou.payment.OrderPaymentAmounts.external(existing)).membership(memberSnapshot(existing)).build();
     }
 
+    /** 校验并锁定订单所需数据后创建订单。 */
     private OrderSubmitVO submitValidated(OrdersSubmitDTO ordersSubmitDTO, String fingerprint,
                                          AddressBook checkedAddress, com.junzhou.entity.StoreSettings settings) {
         Long userId = cartAccessService.lockCurrentCart();
@@ -405,6 +410,7 @@ public class OrderServiceImpl implements OrderService {
         return vo;
     }
 
+    /** 查询支付结果并推进当前用户的订单支付状态。 */
     @Override
     public OrderVO confirmPayment(Long id) {
         Orders order = requireOrder(id, false);
@@ -436,6 +442,7 @@ public class OrderServiceImpl implements OrderService {
         return root==null?null:root.getJSONObject("member");
     }
 
+    /** 将订单记录和明细转换为查询结果。 */
     private OrderVO toOrderVO(Orders order) {
         OrderVO vo = new OrderVO();
         BeanUtils.copyProperties(order, vo);
@@ -572,6 +579,7 @@ public class OrderServiceImpl implements OrderService {
         else if(members!=null) members.release(order);
     }
 
+    /** 发起订单退款或返回已有的退款处理结果。 */
     @Override @Transactional
     public void refund(Long id,String reason) {
         requireReason(reason);
@@ -580,10 +588,12 @@ public class OrderServiceImpl implements OrderService {
         refundTransactions.request(order);
     }
 
+    /** 判断订单退款是否仍待处理或核验。 */
     private boolean isRefundPending(Orders order) {
         return Orders.CANCELLED.equals(order.getStatus());
     }
 
+    /** 分页查询当前用户的退款相关订单。 */
     @Override
     public PageResult refundHistory(int page,int pageSize) {
         if(com.junzhou.context.RequestScope.requireUserId()==null) throw new OrderBusinessException(MessageConstant.USER_NOT_LOGIN);

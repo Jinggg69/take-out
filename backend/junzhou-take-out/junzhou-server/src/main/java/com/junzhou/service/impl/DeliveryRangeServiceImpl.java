@@ -67,6 +67,7 @@ public class DeliveryRangeServiceImpl implements DeliveryRangeService {
         validate(deliveryAddress, null);
     }
 
+    /** 校验配送地址是否在门店服务范围内。 */
     @Override
     public void validate(String deliveryAddress, com.junzhou.entity.StoreSettings settings) {
         //1、校验门店配置和收货地址

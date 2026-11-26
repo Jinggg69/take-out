@@ -20,6 +20,7 @@ public class PasswordHashServiceImpl implements PasswordHashService {
     private static final Pattern BCRYPT_VALUE = Pattern.compile("\\$2[aby]\\$(0[4-9]|1[0-6])\\$[./A-Za-z0-9]{53}");
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
 
+    /** 生成可存储的密码哈希。 */
     @Override
     public String encode(String password) {
         if (password == null || password.isEmpty()) throw new IllegalArgumentException("密码不能为空");
@@ -27,6 +28,7 @@ public class PasswordHashServiceImpl implements PasswordHashService {
         return BCRYPT + encoder.encode(password);
     }
 
+    /** 验证输入密码是否匹配已存储的凭据。 */
     @Override
     public boolean matches(String password, String storedHash) {
         if (password == null || password.isEmpty() || storedHash == null) return false;
@@ -49,16 +51,19 @@ public class PasswordHashServiceImpl implements PasswordHashService {
         return BCRYPT_VALUE.matcher(encoded).matches() && encoder.matches(candidate, encoded);
     }
 
+    /** 判断已存储的密码凭据是否需要升级。 */
     @Override
     public boolean needsUpgrade(String storedHash) {
         return storedHash != null && LEGACY.matcher(storedHash).matches();
     }
 
     // Preserve every byte of legacy passwords outside BCrypt's normal input range.
+    /** 判断密码字节长度是否超过直接哈希的限制。 */
     private boolean requiresPrehash(String password) {
         return password.getBytes(StandardCharsets.UTF_8).length > 72 || password.indexOf(0) >= 0;
     }
 
+    /** 在长密码进入哈希前将其转成固定长度的表示。 */
     private String prehash(String password) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(password.getBytes(StandardCharsets.UTF_8));

@@ -96,7 +96,7 @@ class SpringDataRedisTest {
         String key = prefix + "store:1001:publicDishes:category:7:version:initial";
         testKeys.add(key); testKeys.add(prefix + "version");
         RequestScope.set(RequestScope.forSystem(tenant, 1001L));
-        com.junzhou.service.StoreMenuService target = new com.junzhou.service.StoreMenuService();
+        com.junzhou.service.StoreMenuService target = new com.junzhou.service.impl.StoreMenuServiceImpl();
         com.junzhou.mapper.StoreMenuMapper mapper = org.mockito.Mockito.mock(com.junzhou.mapper.StoreMenuMapper.class);
         com.junzhou.mapper.DishFlavorMapper flavors = org.mockito.Mockito.mock(com.junzhou.mapper.DishFlavorMapper.class);
         org.springframework.test.util.ReflectionTestUtils.setField(target, "mapper", mapper);

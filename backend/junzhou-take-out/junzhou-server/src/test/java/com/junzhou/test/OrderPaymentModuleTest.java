@@ -9,6 +9,7 @@ import com.junzhou.config.WebMvcConfiguration;
 import com.junzhou.constant.JwtClaimsConstant;
 import com.junzhou.context.BaseContext;
 import com.junzhou.context.RequestScope;
+import com.junzhou.controller.user.MockPaymentController;
 import com.junzhou.controller.user.OrderController;
 import com.junzhou.dto.OrdersSubmitDTO;
 import com.junzhou.dto.OrdersPaymentDTO;
@@ -19,6 +20,9 @@ import com.junzhou.mapper.EmployeeMapper;
 import com.junzhou.service.AdminSessionService;
 import com.junzhou.interceptor.JwtTokenUserInterceptor;
 import com.junzhou.mapper.*;
+import com.junzhou.payment.MockPaymentGateway;
+import com.junzhou.payment.MockPaymentGatewayImpl;
+import com.junzhou.payment.PaymentChannelSettings;
 import com.junzhou.properties.JwtProperties;
 import com.junzhou.properties.WeChatProperties;
 import com.junzhou.service.OrderService;
@@ -115,9 +119,7 @@ class OrderPaymentModuleTest {
                 GlobalExceptionHandler.class, JwtTokenUserInterceptor.class, JwtTokenAdminInterceptor.class,
                 PaymentTestConfiguration.class, WebSocketServer.class, com.junzhou.service.impl.AdminSessionServiceImpl.class, com.junzhou.service.impl.OrderPricingServiceImpl.class,
                 com.junzhou.service.impl.CartAccessServiceImpl.class, ShoppingCartServiceImpl.class);
-        for(String name:new String[]{"com.junzhou.payment.PaymentChannelSettings", "com.junzhou.payment.MockPaymentGateway", "com.junzhou.controller.user.MockPaymentController"}) {
-            try { context.register(Class.forName(name)); } catch(ClassNotFoundException ignored) { }
-        }
+        context.register(PaymentChannelSettings.class, MockPaymentGatewayImpl.class, MockPaymentController.class);
         context.refresh();
         mapServer = MockRestServiceServer.bindTo(context.getBean(RestTemplate.class)).build();
         mapServer.expect(ExpectedCount.between(0, Integer.MAX_VALUE),
@@ -1592,8 +1594,8 @@ class OrderPaymentModuleTest {
     }
     @Test void mockChannelStateSurvivesGatewayRecreationAndLatePaymentRefunds() throws Exception {
         mockOrder(); mockOutcome("LOST_NOTIFY").andExpect(jsonPath("$.data.payStatus").value(0));
-        com.junzhou.payment.MockPaymentGateway rebuilt=new com.junzhou.payment.MockPaymentGateway(
-            context.getBean(com.junzhou.payment.PaymentChannelSettings.class),context.getBean(OrderMapper.class),context.getBean(UserMapper.class),context.getBean(DataSource.class));
+        MockPaymentGateway rebuilt=new MockPaymentGatewayImpl(
+            context.getBean(PaymentChannelSettings.class),context.getBean(OrderMapper.class),context.getBean(UserMapper.class),context.getBean(DataSource.class));
         RequestScope.set(new RequestScope(null,42L,1L,1L,java.util.Collections.emptySet()));
         assertEquals("SUCCESS",rebuilt.query(10L).getString("trade_state"));
         RequestScope.clear();
@@ -1947,7 +1949,7 @@ class OrderPaymentModuleTest {
         @Bean DiningMapper diningMapper(SqlSessionFactory f) { f.getConfiguration().addMapper(DiningMapper.class); return new SqlSessionTemplate(f).getMapper(DiningMapper.class); }
 
         @Bean com.junzhou.service.StoreSettingsService storeSettingsService() {
-            return new com.junzhou.service.StoreSettingsService();
+            return new com.junzhou.service.impl.StoreSettingsServiceImpl();
         }
         @Bean com.junzhou.mapper.StoreSettingsMapper storeSettingsMapper(SqlSessionFactory f) {
             f.getConfiguration().addMapper(com.junzhou.mapper.StoreSettingsMapper.class);

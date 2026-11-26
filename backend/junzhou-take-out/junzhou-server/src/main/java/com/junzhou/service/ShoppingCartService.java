@@ -14,7 +14,11 @@ public interface ShoppingCartService {
      */
     void add(ShoppingCartDTO shoppingCartDTO);
 
-    /** Add multiple units within the caller's reorder transaction. */
+    /**
+     * 向当前门店购物车添加或累加商品。
+     *
+     * Add multiple units within the caller's reorder transaction.
+     */
     void add(ShoppingCartDTO shoppingCartDTO, int quantity);
 
     /**

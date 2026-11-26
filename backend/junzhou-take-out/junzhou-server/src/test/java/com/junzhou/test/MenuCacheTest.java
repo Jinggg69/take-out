@@ -1,5 +1,7 @@
 package com.junzhou.test;
 
+import com.junzhou.service.impl.StoreMenuServiceImpl;
+
 import com.junzhou.cache.MenuCacheAspect;
 import com.junzhou.context.RequestScope;
 import com.junzhou.entity.*;
@@ -30,7 +32,7 @@ class MenuCacheTest {
         when(values.get(anyString())).thenAnswer(i->data.get(i.getArgument(0)));
         doAnswer(i->{data.put(i.getArgument(0),i.getArgument(1));return null;}).when(values).set(anyString(),any());
         doAnswer(i->{data.put(i.getArgument(0),i.getArgument(1));return null;}).when(values).set(anyString(),any(),anyLong(),any(TimeUnit.class));
-        StoreMenuService target=new StoreMenuService(); mapper=mock(StoreMenuMapper.class);
+        StoreMenuService target=new StoreMenuServiceImpl(); mapper=mock(StoreMenuMapper.class);
         ReflectionTestUtils.setField(target,"mapper",mapper);
         DishMapper dishes=mock(DishMapper.class); when(dishes.getById(1L)).thenReturn(new Dish());
         ReflectionTestUtils.setField(target,"dishMapper",dishes);

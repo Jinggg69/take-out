@@ -33,7 +33,7 @@ public class PaymentLifecycleServiceImpl implements PaymentLifecycleService {
     @Autowired private RefundTransactionService refunds;
     @Autowired private WebSocketServer sockets;
 
-    /** {@inheritDoc} */
+    /** 校验并登记支付结果，推进订单及相关资产状态。 */
     @Transactional
     @Override
     public void confirmPayment(JSONObject payment) {
@@ -76,6 +76,7 @@ public class PaymentLifecycleServiceImpl implements PaymentLifecycleService {
         if(newlyPaid) {
             final JSONObject message=new JSONObject(); message.put("type",1); message.put("orderId",order.getId()); message.put("content","订单号:"+number);
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                /** 在事务提交后发送订单通知。 */
                 @Override public void afterCommit() {
                     try { sockets.sendToStore(order.getTenantId(), order.getStoreId(), message.toJSONString()); }
                     catch(RuntimeException ex) { log.warn("订单支付提醒发送失败，orderId={}",order.getId()); }

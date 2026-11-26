@@ -26,7 +26,7 @@ public class AdminSessionServiceImpl implements AdminSessionService {
     @Autowired private EmployeeMapper employeeMapper;
     @Autowired private JwtProperties jwtProperties;
 
-    /** {@inheritDoc} */
+    /** 为通过认证的员工签发管理端会话。 */
     @Transactional
     @Override
     public String issue(Employee authenticated) {
@@ -53,13 +53,13 @@ public class AdminSessionServiceImpl implements AdminSessionService {
         return token;
     }
 
-    /** {@inheritDoc} */
+    /** 校验会话与员工是否匹配且仍有效。 */
     @Override
     public boolean isActive(String sessionId, Long employeeId) {
         return adminSessionMapper.countActive(sessionId, employeeId, System.currentTimeMillis()) == 1;
     }
 
-    /** {@inheritDoc} */
+    /** 撤销当前管理端会话。 */
     @Override
     public void logout(String sessionId, Long employeeId) {
         if (sessionId == null || employeeId == null) throw new LoginFailedException("请先登录");

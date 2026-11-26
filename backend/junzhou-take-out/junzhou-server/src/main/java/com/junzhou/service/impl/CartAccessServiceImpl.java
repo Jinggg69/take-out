@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CartAccessServiceImpl implements CartAccessService {
     @Autowired private UserMapper userMapper;
 
-    /** {@inheritDoc} */
+    /** 获取当前购物车所属用户。 */
     @Override
     public Long currentUserId() {
         Long id = requireIdentity();
@@ -23,7 +23,7 @@ public class CartAccessServiceImpl implements CartAccessService {
         return id;
     }
 
-    /** {@inheritDoc} */
+    /** 锁定当前用户在本门店的购物车。 */
     @Transactional(propagation = Propagation.MANDATORY)
     @Override
     public Long lockCurrentCart() {

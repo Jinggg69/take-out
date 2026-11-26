@@ -1,5 +1,7 @@
 package com.junzhou.test;
 
+import com.junzhou.service.impl.StoreMenuServiceImpl;
+
 import com.junzhou.context.RequestScope;
 import com.junzhou.entity.*;
 import com.junzhou.exception.OrderBusinessException;
@@ -71,7 +73,7 @@ class StoreMenuTest {
     }
 
     @Test void validationRejectsInvalidInputForeignIdsAndMissingScopeBeforeWriting() {
-        StoreMenuService service = new StoreMenuService(); StoreMenuMapper mapper = mock(StoreMenuMapper.class);
+        StoreMenuService service = new StoreMenuServiceImpl(); StoreMenuMapper mapper = mock(StoreMenuMapper.class);
         DishMapper dishes = mock(DishMapper.class);
         ReflectionTestUtils.setField(service,"mapper",mapper); ReflectionTestUtils.setField(service,"dishMapper",dishes);
         assertThrows(SecurityException.class, () -> service.save("dish",item(1L)));
@@ -93,7 +95,7 @@ class StoreMenuTest {
 
     @Test void setmealListingRejectsEmptyForeignSoldOutOrMalformedComponents() {
         scope(1,11);
-        StoreMenuService service = new StoreMenuService(); StoreMenuMapper mapper = mock(StoreMenuMapper.class);
+        StoreMenuService service = new StoreMenuServiceImpl(); StoreMenuMapper mapper = mock(StoreMenuMapper.class);
         SetmealDishMapper components = mock(SetmealDishMapper.class); DishMapper dishes = mock(DishMapper.class);
         ReflectionTestUtils.setField(service,"mapper",mapper); ReflectionTestUtils.setField(service,"setmealDishMapper",components);
         ReflectionTestUtils.setField(service,"dishMapper",dishes);

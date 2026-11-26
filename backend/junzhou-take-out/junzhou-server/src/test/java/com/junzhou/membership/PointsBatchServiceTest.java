@@ -75,7 +75,7 @@ class PointsBatchServiceTest {
             db.queryForObject("select id from tenant where id=? for update", Long.class, RequestScope.requireTenantId());
             return null;
         }).when(rbac).lock();
-        batch = new PointsBatchService(new MembershipService(db, json, payments, rbac), rbac);
+        batch = new PointsBatchServiceImpl(new MembershipServiceImpl(db, json, payments, rbac), rbac);
         grantScope(1, 1, EnumSet.of(PermissionAction.MEMBER_READ, PermissionAction.MEMBER_POINT_BATCH));
     }
 

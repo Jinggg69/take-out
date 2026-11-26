@@ -1,10 +1,10 @@
 package com.junzhou.test;
 
-import com.junzhou.service.PasswordHashService;
+import com.junzhou.platform.PlatformManagementService;
+import com.junzhou.platform.PlatformManagementServiceImpl;
 import com.junzhou.service.impl.PasswordHashServiceImpl;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.*;
-import org.springframework.core.env.Environment;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -14,7 +14,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlatformManagementTest {
-    JdbcTemplate db; Object service; TransactionTemplate tx;
+    JdbcTemplate db; PlatformManagementService service; TransactionTemplate tx;
     @BeforeEach void setup() throws Exception {
         JdbcDataSource ds=new JdbcDataSource(); ds.setURL("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1");
         db=new JdbcTemplate(ds); tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
@@ -33,8 +33,7 @@ class PlatformManagementTest {
         db.execute("create table orders(id bigint primary key,tenant_id bigint,store_id bigint,status int,pay_status int,refund_status varchar(16),wechat_trade_state varchar(32))");
         db.execute("create table refund_request(order_id bigint,status varchar(16))");
         db.execute("create table platform_audit(id bigint auto_increment primary key,admin_id bigint,action varchar(64),target_type varchar(16),target_id bigint,created_at timestamp)");
-        Class<?> cls=Class.forName("com.junzhou.platform.PlatformManagementService");
-        service=cls.getConstructor(JdbcTemplate.class,PasswordHashService.class,Environment.class).newInstance(db,new PasswordHashServiceImpl(),new MockEnvironment().withProperty("sky.payment.channel","mock"));
+        service=new PlatformManagementServiceImpl(db,new PasswordHashServiceImpl(),new MockEnvironment().withProperty("sky.payment.channel","mock"));
         Class.forName("com.junzhou.platform.PlatformContext").getMethod("setAdminId",Long.class).invoke(null,99L);
     }
     @AfterEach void clear() throws Exception { try { Class.forName("com.junzhou.platform.PlatformContext").getMethod("clear").invoke(null); } catch(ClassNotFoundException ignored) {} }
@@ -108,7 +107,7 @@ class PlatformManagementTest {
         assertEquals(0,db.queryForObject("select count(*) from tenant",Integer.class));
     }
     @Test void realPaymentModeNeverFabricatesMerchantCredentials() throws Exception {
-        service=service.getClass().getConstructor(JdbcTemplate.class,PasswordHashService.class,Environment.class).newInstance(db,new PasswordHashServiceImpl(),new MockEnvironment().withProperty("sky.payment.channel","wechat"));
+        service=new PlatformManagementServiceImpl(db,new PasswordHashServiceImpl(),new MockEnvironment().withProperty("sky.payment.channel","wechat"));
         create("first");assertEquals(0,db.queryForObject("select count(*) from payment_account",Integer.class));
     }
     @Test void unfinishedRefundRecordBlocksStoreDeletionEvenForCompletedOrder() {

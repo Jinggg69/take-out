@@ -38,7 +38,7 @@ class HomeDecorationServiceTest {
         db.update("INSERT INTO store VALUES (11,1,1),(12,1,1),(21,2,1),(22,2,0),(31,3,1)");
         json = new ObjectMapper();
         files = mock(FileAssetService.class);
-        decoration = new HomeDecorationService(db, json, files, mock(RbacService.class));
+        decoration = new HomeDecorationServiceImpl(db, json, files, mock(RbacService.class));
         RequestScope.set(new RequestScope(71L, null, 1L, 11L, Collections.singleton(11L)));
     }
 

@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 public class PickupServiceImpl implements PickupService {
     @org.springframework.beans.factory.annotation.Autowired(required=false) private com.junzhou.membership.MembershipCheckoutService members;
     private final OrderMapper orders;
+    /** 初始化服务及其依赖。 */
     public PickupServiceImpl(OrderMapper orders) { this.orders=orders; }
     /** 校验店员身份后执行受门店和状态限制的条件更新。 */
     @Override @Transactional

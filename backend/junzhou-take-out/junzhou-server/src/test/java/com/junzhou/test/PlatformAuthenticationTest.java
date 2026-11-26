@@ -19,12 +19,12 @@ class PlatformAuthenticationTest {
  private JdbcTemplate db;
  @BeforeEach void setup() {
   ctx=new AnnotationConfigWebApplicationContext(); ctx.setServletContext(new MockServletContext());
-  ctx.register(com.junzhou.test.support.DisabledRateLimitConfiguration.class, com.junzhou.ratelimit.LoginAttemptGuard.class, com.junzhou.ratelimit.ClientIpResolver.class, com.junzhou.service.LoginCaptchaService.class);
+  ctx.register(com.junzhou.test.support.DisabledRateLimitConfiguration.class, com.junzhou.ratelimit.LoginAttemptGuard.class, com.junzhou.ratelimit.ClientIpResolver.class, com.junzhou.service.impl.LoginCaptchaServiceImpl.class);
   ctx.register(AdminAuthenticationTest.DatabaseConfiguration.class, com.junzhou.test.support.LegacyMvcScopeConfiguration.class,
     DelegatingWebMvcConfiguration.class, com.junzhou.config.WebMvcConfiguration.class,com.junzhou.controller.admin.EmployeeController.class,
     com.junzhou.interceptor.JwtTokenAdminInterceptor.class, com.junzhou.interceptor.JwtTokenUserInterceptor.class,
     com.junzhou.handler.GlobalExceptionHandler.class);
-  ctx.register(com.junzhou.platform.PlatformAuthService.class,com.junzhou.platform.PlatformAuthInterceptor.class,com.junzhou.platform.PlatformAuthController.class); ctx.refresh(); db=new JdbcTemplate(ctx.getBean(DataSource.class));
+  ctx.register(com.junzhou.platform.PlatformAuthServiceImpl.class,com.junzhou.platform.PlatformAuthInterceptor.class,com.junzhou.platform.PlatformAuthController.class); ctx.refresh(); db=new JdbcTemplate(ctx.getBean(DataSource.class));
   db.execute("create table platform_admin(id bigint primary key, username varchar(64) unique,password varchar(255),name varchar(64),status int)");
   db.execute("create table platform_session(id varchar(64) primary key,admin_id bigint,expires_at timestamp,created_at timestamp default current_timestamp)");
   db.execute("create table tenant(id bigint primary key,status int);insert into tenant values(1,1)");

@@ -44,6 +44,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Autowired private PasswordHashService passwordHashes;
     @Autowired private AdminSessionService adminSessions;
 
+    /** 校验员工凭据并签发管理端会话。 */
     @Override
     @Transactional
     public EmployeeLoginVO loginWithSession(EmployeeLoginDTO input) {
@@ -60,7 +61,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .name(employee.getName()).token(token).build();
     }
 
-    /** {@inheritDoc} */
+    /** 更新当前员工密码并撤销旧会话。 */
     @Override
     @Transactional
     public void editPassword(PasswordEditDTO input) {

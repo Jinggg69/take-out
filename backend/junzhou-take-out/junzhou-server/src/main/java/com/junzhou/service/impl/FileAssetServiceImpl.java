@@ -21,7 +21,9 @@ import java.util.*;
 public class FileAssetServiceImpl implements FileAssetService {
     private final FileAssetMapper files;
     private final AliOssUtil oss;
+    /** 初始化服务及其依赖。 */
     public FileAssetServiceImpl(FileAssetMapper files, AliOssUtil oss) { this.files=files; this.oss=oss; }
+    /** 校验并重新编码图片，上传后登记租户归属。 */
     @Override
     public String upload(MultipartFile file) {
         Long tenant=RequestScope.requireEmployeeTenantId();
@@ -61,6 +63,7 @@ public class FileAssetServiceImpl implements FileAssetService {
             throw new BaseException("文件上传失败");
         }
     }
+    /** 按访问地址读取当前租户的文件记录。 */
     @Override
     public FileAsset getByUrl(String url) {
         RequestScope.requireEmployeeTenantId();
@@ -68,6 +71,7 @@ public class FileAssetServiceImpl implements FileAssetService {
         if(asset==null) throw new SecurityException("File not owned by current tenant");
         return asset;
     }
+    /** 校验业务记录能否引用指定文件。 */
     @Override
     public void validateReference(String proposed, String existing) {
         RequestScope.requireEmployeeTenantId();

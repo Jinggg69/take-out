@@ -72,6 +72,7 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
         }
     }
 
+    /** 用商品和口味构建购物车条目的合并标识。 */
     private ShoppingCart itemKey(ShoppingCartDTO input) {
         if (input == null || (input.getDishId() == null) == (input.getSetmealId() == null)
                 || (input.getDishId() != null && input.getDishId() <= 0)
@@ -83,7 +84,11 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
         return ShoppingCart.builder().dishId(input.getDishId()).setmealId(input.getSetmealId()).dishFlavor(flavor).build();
     }
 
-    /** Compare canonical flavors in Java, including old null and surrounding whitespace. */
+    /**
+     * 合并购物车中商品和口味相同的记录。
+     *
+     * Compare canonical flavors in Java, including old null and surrounding whitespace.
+     */
     private ShoppingCart consolidate(ShoppingCart key) {
         List<ShoppingCart> matches = new ArrayList<>();
         long count = 0;
@@ -106,5 +111,6 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
         return kept;
     }
 
+    /** 统一口味值以便匹配同类购物车条目。 */
     private String normalize(String flavor) { return flavor == null ? "" : flavor.trim(); }
 }

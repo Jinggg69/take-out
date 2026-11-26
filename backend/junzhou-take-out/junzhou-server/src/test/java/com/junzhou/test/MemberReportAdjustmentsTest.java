@@ -1,4 +1,6 @@
 package com.junzhou.test;
+
+import com.junzhou.service.impl.MemberReportAdjustmentsImpl;
 import com.junzhou.service.MemberReportAdjustments;
 import com.junzhou.context.RequestScope;
 import com.junzhou.report.*;
@@ -21,7 +23,7 @@ class MemberReportAdjustmentsTest {
    ReportFilter f=new ReportFilter(1L,Collections.singletonList(10L),LocalDateTime.parse("2026-11-17T00:00:00"),LocalDateTime.parse("2026-11-18T00:00:00"));
    ReportRow day=new ReportRow();day.setDay("2026-11-17");day.setReceived(new BigDecimal("100.00"));day.setRefunded(new BigDecimal("50.00"));
    SortedMap<String,ReportRow> days=new TreeMap<>();days.put(day.getDay(),day);
-   new MemberReportAdjustments(db).daily(f,days);
+   new MemberReportAdjustmentsImpl(db).daily(f,days);
    assertEquals(0,new BigDecimal("80").compareTo(day.getReceived()));
    assertEquals(0,new BigDecimal("80").compareTo(day.getRefunded()));
   } finally { RequestScope.clear(); }

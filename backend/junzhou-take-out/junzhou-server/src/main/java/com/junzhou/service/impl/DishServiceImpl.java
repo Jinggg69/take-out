@@ -208,10 +208,15 @@ public class DishServiceImpl implements DishService {
         Dish dish = Dish.builder().id(id).status(status).build();
         if (dishMapper.updateById(dish) != 1) throw new SecurityException("目录记录不存在或归属已变更");
     }
+    /** 校验新图片是否为当前租户可引用的资源。 */
     private void validateImage(String image, String existing) {
         if(image!=null && !image.trim().isEmpty() && !image.equals(existing)) fileAssets.validateReference(image,existing);
     }
-    /** Validate the category against the authenticated tenant before changing a relationship. */
+    /**
+     * 锁定并校验菜品分类归属。
+     *
+     * Validate the category against the authenticated tenant before changing a relationship.
+     */
     private void requireCategory(Long categoryId) {
         if (categoryId == null || categoryMapper.lockOwned(categoryId, RequestScope.requireTenantId()) == null) {
             throw new SecurityException("分类不存在或无权访问");

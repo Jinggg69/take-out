@@ -147,6 +147,7 @@ public class CategoryServiceImpl implements CategoryService {
         return categoryMapper.list(type, currentTenant());
     }
 
+    /** 取得当前请求的租户编号。 */
     private Long currentTenant() {
         RequestScope scope = RequestScope.current();
         if (scope == null || scope.getTenantId() == null || scope.getTenantId() <= 0) {

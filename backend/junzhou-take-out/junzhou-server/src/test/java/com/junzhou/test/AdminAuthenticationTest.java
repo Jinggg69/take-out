@@ -77,7 +77,7 @@ class AdminAuthenticationTest {
         context.setServletContext(new MockServletContext());
         context.register(com.junzhou.test.support.DisabledRateLimitConfiguration.class, com.junzhou.ratelimit.LoginAttemptGuard.class, com.junzhou.ratelimit.ClientIpResolver.class);
         context.register(com.junzhou.test.support.LegacyMvcScopeConfiguration.class);
-        context.register(com.junzhou.service.LoginCaptchaService.class, DatabaseConfiguration.class, DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class, EmployeeController.class,
+        context.register(com.junzhou.service.impl.LoginCaptchaServiceImpl.class, DatabaseConfiguration.class, DelegatingWebMvcConfiguration.class, WebMvcConfiguration.class, EmployeeController.class,
                 JwtTokenAdminInterceptor.class, JwtTokenUserInterceptor.class, GlobalExceptionHandler.class, Probe.class);
         context.refresh();
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));

@@ -1,4 +1,6 @@
 package com.junzhou.test;
+
+import com.junzhou.service.impl.WalletOrderPaymentServiceImpl;
 import com.junzhou.service.WalletOrderPaymentService;
 import com.junzhou.membership.MembershipCheckoutService;
 import com.junzhou.mapper.OrderMapper;
@@ -18,7 +20,7 @@ class WalletOrderPaymentServiceTest {
   when(orders.getByIdForUpdate(9L)).thenReturn(order);
   doAnswer(call->{Orders changed=call.getArgument(0);order.setStatus(changed.getStatus());order.setPayStatus(changed.getPayStatus());return null;}).when(orders).update(any());
   RequestScope.set(new RequestScope(null,5L,1L,10L,Collections.emptySet()));TransactionSynchronizationManager.initSynchronization();
-  try { WalletOrderPaymentService service=new WalletOrderPaymentService(orders,members,mock(WebSocketServer.class));service.pay(9L);service.pay(9L);verify(members,times(1)).paid(order);assertEquals(Orders.PAID,order.getPayStatus());assertEquals(1,TransactionSynchronizationManager.getSynchronizations().size()); }
+  try { WalletOrderPaymentService service=new WalletOrderPaymentServiceImpl(orders,members,mock(WebSocketServer.class));service.pay(9L);service.pay(9L);verify(members,times(1)).paid(order);assertEquals(Orders.PAID,order.getPayStatus());assertEquals(1,TransactionSynchronizationManager.getSynchronizations().size()); }
   finally {TransactionSynchronizationManager.clearSynchronization();RequestScope.clear();}
  }
 }

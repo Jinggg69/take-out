@@ -28,7 +28,7 @@ public class RefundTransactionServiceImpl implements RefundTransactionService {
     @Autowired private RefundRequestMapper refunds;
     @Autowired private com.junzhou.service.PaymentAccountService paymentAccounts;
 
-    /** {@inheritDoc} */
+    /** 为符合条件的订单登记退款请求。 */
     @Transactional(propagation=Propagation.MANDATORY)
     @Override
     public void request(Orders order) {
@@ -45,7 +45,7 @@ public class RefundTransactionServiceImpl implements RefundTransactionService {
         updateFinancialState(order,refund);
     }
 
-    /** {@inheritDoc} */
+    /** 取得待退款请求的处理权并记录租约。 */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     @Override
     public RefundRequest claim(String number,boolean force) {
@@ -62,7 +62,7 @@ public class RefundTransactionServiceImpl implements RefundTransactionService {
         return refund;
     }
 
-    /** {@inheritDoc} */
+    /** 记录退款处理结果未知的原因与后续重试时间。 */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     @Override
     public void recordFailure(RefundRequest claim,String code) {
@@ -75,7 +75,7 @@ public class RefundTransactionServiceImpl implements RefundTransactionService {
         refunds.update(current);
     }
 
-    /** {@inheritDoc} */
+    /** 校验并持久化支付渠道返回的退款结果。 */
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     @Override
     public void recordResult(String number,JSONObject result) {
@@ -86,7 +86,7 @@ public class RefundTransactionServiceImpl implements RefundTransactionService {
         apply(order,current,result,false);
     }
 
-    /** {@inheritDoc} */
+    /** 幂等处理已验签的退款通知。 */
     @Transactional
     @Override
     public void notifyResult(JSONObject result) {

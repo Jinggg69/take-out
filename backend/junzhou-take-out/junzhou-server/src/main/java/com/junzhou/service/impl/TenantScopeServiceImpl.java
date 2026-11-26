@@ -13,12 +13,14 @@ public class TenantScopeServiceImpl implements TenantScopeService {
 
     private final TenantScopeMapper mapper;
 
+    /** 初始化服务及其依赖。 */
     public TenantScopeServiceImpl(TenantScopeMapper mapper) {
         this.mapper = mapper;
     }
 
     @org.springframework.beans.factory.annotation.Autowired private com.junzhou.service.RbacService rbac;
 
+    /** 建立只包含员工和租户身份的请求范围。 */
     @Override public RequestScope forEmployeeIdentity(Long employeeId){
         Long tenant=mapper.activeEmployeeTenant(employeeId);
         if(tenant==null || tenant<=0)throw new SecurityException("Inactive employee tenant");
@@ -59,6 +61,7 @@ public class TenantScopeServiceImpl implements TenantScopeService {
         }
         return new RequestScope(null, userId, tenant, selectedStore, Collections.emptySet());
     }
+    /** 为门店公开访问建立有效的请求范围。 */
     @Override
     public RequestScope forStoreDiscovery(Long userId, Long selectedStore) {
         if (selectedStore == null || selectedStore <= 0) throw new SecurityException("Store is required");

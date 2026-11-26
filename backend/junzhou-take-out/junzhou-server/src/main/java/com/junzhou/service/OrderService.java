@@ -17,10 +17,17 @@ import com.junzhou.vo.OrderQuoteVO;
  * 订单业务接口
  */
 public interface OrderService {
-    /** Read-only quotation for the authenticated user's cart. */
+    /**
+     * 发起订单退款或返回已有的退款处理结果。
+     *
+     * Read-only quotation for the authenticated user's cart.
+     */
     void refund(Long id,String reason);
+    /** 按当前门店、购物车和履约参数计算订单报价。 */
     OrderQuoteVO quote();
+    /** 按当前门店、购物车和履约参数计算订单报价。 */
     OrderQuoteVO quote(String fulfillmentType);
+    /** 按当前门店、购物车和履约参数计算订单报价。 */
     default OrderQuoteVO quote(String type,Long couponId,long points,boolean useBalance) { return quote(type); }
 
     /**

@@ -4,7 +4,11 @@ package com.junzhou.service;
 
 /** 支付恢复业务接口。 */
 public interface PaymentRecoveryService {
-    /** Re-read and reconcile an unpaid pending/cancelled order within its authorized scope. */
+    /**
+     * 主动查询单笔订单支付状态并补偿遗漏结果。
+     *
+     * Re-read and reconcile an unpaid pending/cancelled order within its authorized scope.
+     */
     void reconcileOrder(Long orderId);
     /**
      * 处理到期的退款请求。

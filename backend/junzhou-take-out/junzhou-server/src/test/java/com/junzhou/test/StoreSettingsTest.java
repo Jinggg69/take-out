@@ -1,5 +1,7 @@
 package com.junzhou.test;
 
+import com.junzhou.service.impl.StoreSettingsServiceImpl;
+
 import com.junzhou.entity.StoreSettings;
 import com.junzhou.exception.OrderBusinessException;
 import com.junzhou.mapper.StoreSettingsMapper;
@@ -31,7 +33,7 @@ class StoreSettingsTest {
 
     @Test void staleSettingsAndInvalidMoneyCannotOverwriteCurrentConfiguration() {
         StoreSettingsMapper mapper = mock(StoreSettingsMapper.class);
-        StoreSettingsService service = new StoreSettingsService();
+        StoreSettingsService service = new StoreSettingsServiceImpl();
         ReflectionTestUtils.setField(service,"mapper",mapper);
         RedisTemplate redis = mock(RedisTemplate.class,RETURNS_DEEP_STUBS);
         when(redis.opsForValue().get(anyString())).thenReturn(null);

@@ -4,6 +4,7 @@ import com.junzhou.context.RequestScope;
 
 /** 租户与门店请求范围服务。 */
 public interface TenantScopeService {
+    /** 建立只包含员工和租户身份的请求范围。 */
     RequestScope forEmployeeIdentity(Long employeeId);
 
     /**
@@ -30,6 +31,10 @@ public interface TenantScopeService {
      */
     RequestScope forUser(Long userId, Long selectedStore);
 
-    /** A saved store may be disabled while the customer selects another active store. */
+    /**
+     * 为门店公开访问建立有效的请求范围。
+     *
+     * A saved store may be disabled while the customer selects another active store.
+     */
     RequestScope forStoreDiscovery(Long userId, Long selectedStore);
 }

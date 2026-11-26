@@ -36,6 +36,7 @@ public interface DishService {
      */
     DishVO getByIdWithFlavor(Long id);
 
+    /** 更新菜品及其口味配置。 */
     void updateWithFlavor(DishDTO dishDTO);
 
     /**

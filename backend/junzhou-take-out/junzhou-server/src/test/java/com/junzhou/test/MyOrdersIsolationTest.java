@@ -5,11 +5,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.junzhou.context.RequestScope;
 import com.junzhou.exception.MiniappApiException;
 import com.junzhou.context.BaseContext;
+import com.junzhou.controller.user.MyOrdersController;
 import com.junzhou.handler.GlobalExceptionHandler;
 import com.junzhou.interceptor.JwtTokenUserInterceptor;
 import com.junzhou.interceptor.RequestScopeInterceptor;
+import com.junzhou.mapper.MyOrdersMapper;
 import com.junzhou.properties.JwtProperties;
+import com.junzhou.service.MyOrdersService;
 import com.junzhou.service.TenantScopeService;
+import com.junzhou.service.impl.MyOrdersServiceImpl;
 import com.junzhou.utils.JwtUtil;
 import org.apache.ibatis.session.SqlSession;
 import org.h2.jdbcx.JdbcDataSource;
@@ -28,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Real SQL and public response contract: removing either ownership predicate leaks seeded orders. */
 class MyOrdersIsolationTest {
-    JdbcTemplate db; SqlSession session; Object service; Object mapper;
+    JdbcTemplate db; SqlSession session; MyOrdersService service; MyOrdersMapper mapper;
     ObjectMapper json = new ObjectMapper();
     @BeforeEach void setup() throws Exception {
         JdbcDataSource ds=new JdbcDataSource();
@@ -44,12 +48,13 @@ class MyOrdersIsolationTest {
         order(101,42,1,11,5,1,null); order(102,42,1,12,6,3,"PROCESSING");
         order(103,84,1,11,5,1,null); order(104,42,2,21,5,1,null);order(105,42,3,31,6,4,"ABNORMAL");
         db.update("update orders set store_snapshot=?,pricing_snapshot=?,client_request_id='recovery-102',contact_name='Self',contact_phone='123',pickup_number='P9' where id=102", "{\"merchantName\":\"Historical merchant\",\"storeName\":\"Historical second\"}","{\"goodsAmount\":12.3,\"packFee\":2,\"deliveryFee\":3}");
-        Class<?> mc=Class.forName("com.junzhou.mapper.MyOrdersMapper");
         SqlSessionFactoryBean bean=new SqlSessionFactoryBean(); bean.setDataSource(ds);
         org.apache.ibatis.session.SqlSessionFactory f=bean.getObject();
-        f.getConfiguration().setMapUnderscoreToCamelCase(true); f.getConfiguration().addMapper(mc);
-        session=f.openSession(true); mapper=session.getMapper(mc);
-        service=Class.forName("com.junzhou.service.MyOrdersService").getConstructor(mc).newInstance(mapper);
+        f.getConfiguration().setMapUnderscoreToCamelCase(true);
+        f.getConfiguration().addMapper(MyOrdersMapper.class);
+        session=f.openSession(true);
+        mapper=session.getMapper(MyOrdersMapper.class);
+        service=new MyOrdersServiceImpl(mapper);
         as(42);
     }
     void order(long id,long user,long merchant,long store,int status,int pay,String refund) {
@@ -68,8 +73,7 @@ class MyOrdersIsolationTest {
     JsonNode filters(long merchant)throws Exception{return call("filters",new Class[]{Long.class},merchant);}
     @AfterEach void cleanup(){RequestScope.clear();BaseContext.removeCurrentId();if(session!=null)session.close();if(db!=null)db.execute("SET DB_CLOSE_DELAY 0");}
     @Test void httpUsesRealAuthenticationAndScopeWithoutStoreAndReturnsJsonErrors()throws Exception {
-        Object controller=Class.forName("com.junzhou.controller.user.MyOrdersController")
-            .getConstructor(service.getClass()).newInstance(service);
+        MyOrdersController controller=new MyOrdersController(service);
         String secret="my-orders-signed-user-test";
         JwtProperties props=new JwtProperties();props.setUserSecretKey(secret);props.setUserTokenName("authentication");
         JwtTokenUserInterceptor auth=new JwtTokenUserInterceptor();ReflectionTestUtils.setField(auth,"jwtProperties",props);

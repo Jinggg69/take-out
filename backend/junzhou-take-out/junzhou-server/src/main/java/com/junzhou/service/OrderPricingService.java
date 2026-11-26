@@ -10,6 +10,7 @@ public interface OrderPricingService {
      * @return 订单报价
      */
     OrderQuoteVO quote();
+    /** 按当前购物车、履约方式和可用优惠计算订单报价。 */
     OrderQuoteVO quote(String fulfillmentType);
 
     /**

@@ -193,12 +193,14 @@ public class SetmealServiceImpl implements SetmealService {
         return setmealMapper.getDishItemBySetmealId(id);
     }
 
+    /** 校验套餐所含菜品是否归属当前租户且满足售卖条件。 */
     private void requireValidDishes(Long id) {
         if (setmealDishMapper.countInvalidDishes(id) != 0) {
             throw new SecurityException("套餐菜品归属异常");
         }
     }
 
+    /** 读取并锁定当前租户的指定套餐。 */
     private Setmeal getSetmealForUpdate(Long id) {
         if (id == null) throw new BaseException(MessageConstant.SETMEAL_ID_REQUIRED);
         Setmeal result = setmealMapper.getByIdForUpdate(id);
@@ -207,6 +209,7 @@ public class SetmealServiceImpl implements SetmealService {
         return result;
     }
 
+    /** 读取当前租户的指定套餐。 */
     private Setmeal getSetmeal(Long id) {
         if (id == null) {
             throw new BaseException(MessageConstant.SETMEAL_ID_REQUIRED);
@@ -219,6 +222,7 @@ public class SetmealServiceImpl implements SetmealService {
         return setmeal;
     }
 
+    /** 校验套餐状态取值。 */
     private void validateStatus(Integer status) {
         if (!StatusConstant.ENABLE.equals(status) && !StatusConstant.DISABLE.equals(status)) {
             throw new BaseException(MessageConstant.SETMEAL_STATUS_INVALID);
@@ -248,10 +252,15 @@ public class SetmealServiceImpl implements SetmealService {
             setmealDish.setPrice(dish.getPrice());
         }
     }
-    /** Validate the category against the authenticated tenant before changing a relationship. */
+    /**
+     * 校验套餐是否可引用新图片。
+     *
+     * Validate the category against the authenticated tenant before changing a relationship.
+     */
     private void validateImage(String image, String existing) {
         if(image!=null && !image.trim().isEmpty() && !image.equals(existing)) fileAssets.validateReference(image,existing);
     }
+    /** 锁定并校验套餐分类归属。 */
     private void requireCategory(Long categoryId) {
         if (categoryId == null || categoryMapper.lockOwned(categoryId, RequestScope.requireTenantId()) == null) {
             throw new SecurityException("分类不存在或无权访问");

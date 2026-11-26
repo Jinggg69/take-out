@@ -1,5 +1,7 @@
 package com.junzhou.test;
 
+import com.junzhou.service.impl.MerchantDiscoveryServiceImpl;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.junzhou.context.RequestScope;
@@ -46,7 +48,7 @@ class MerchantDiscoveryTest {
         session = bean.getObject().openSession(true);
         redis = mock(RedisTemplate.class, RETURNS_DEEP_STUBS);
         when(redis.opsForValue().get(anyString())).thenReturn(null);
-        MerchantDiscoveryService service = new MerchantDiscoveryService(session.getMapper(MerchantDiscoveryMapper.class), redis);
+        MerchantDiscoveryService service = new MerchantDiscoveryServiceImpl(session.getMapper(MerchantDiscoveryMapper.class), redis);
         mvc = MockMvcBuilders.standaloneSetup(new MerchantDiscoveryController(service),new StoreContextController(service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }

@@ -101,10 +101,12 @@ public class AddressBookServiceImpl implements AddressBookService {
         }
     }
 
+    /** 获取当前请求中已认证的用户编号。 */
     private Long currentUserId() {
         return com.junzhou.context.RequestScope.requireAuthenticatedUserId();
     }
 
+    /** 判断请求是否包含可编辑的地址字段。 */
     private boolean hasEditableFields(AddressBook addressBook) {
         return addressBook.getConsignee() != null || addressBook.getSex() != null
                 || addressBook.getPhone() != null || addressBook.getProvinceCode() != null

@@ -28,7 +28,7 @@ public class WeChatNotificationServiceImpl implements WeChatNotificationService 
     /** 使用指定时钟创建通知校验服务。 */
     public WeChatNotificationServiceImpl(WeChatProperties properties, Clock clock) { this.properties = properties; this.clock = clock; }
 
-    /** {@inheritDoc} */
+    /** 验签并解密微信支付通知。 */
     @Override
     public VerifiedNotification verify(String rawBody, String timestamp, String nonce, String serial, String signature) {
         if (!properties.getAccounts().isEmpty()) {
@@ -54,6 +54,7 @@ public class WeChatNotificationServiceImpl implements WeChatNotificationService 
         }
         return verifyFor(properties,rawBody,timestamp,nonce,serial,signature);
     }
+    /** 使用指定支付账户的配置校验并解析通知。 */
     private VerifiedNotification verifyFor(WeChatProperties properties,String rawBody,String timestamp,String nonce,String serial,String signature) {
         if (rawBody == null || rawBody.isEmpty() || blank(timestamp) || blank(nonce) || blank(serial) || blank(signature)) throw invalid();
         try {

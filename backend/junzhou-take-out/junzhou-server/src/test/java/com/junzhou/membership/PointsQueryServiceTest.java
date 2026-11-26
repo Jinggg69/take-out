@@ -65,7 +65,7 @@ class PointsQueryServiceTest {
         payments = mock(PaymentAccountService.class);
         when(payments.channelForNewOrders()).thenReturn("MOCK");
         rateLimits = mock(RateLimitGuard.class);
-        queries = new PointsQueryService(new MembershipService(jdbc, new ObjectMapper(), payments, mock(RbacService.class)), rateLimits);
+        queries = new PointsQueryServiceImpl(new MembershipServiceImpl(jdbc, new ObjectMapper(), payments, mock(RbacService.class)), rateLimits);
         authorize(EnumSet.of(PermissionAction.MEMBER_READ, PermissionAction.MEMBER_POINT_EXPORT));
     }
 

@@ -29,13 +29,13 @@ public class PaymentRecoveryServiceImpl implements PaymentRecoveryService {
     @Autowired private RefundTransactionService transactions;
     @Autowired private com.junzhou.service.PaymentAccountService paymentAccounts;
 
-    /** {@inheritDoc} */
+    /** 处理已到重试时间的退款请求。 */
     @Override
     public void processDue() {
         for(String number:refunds.due(LocalDateTime.now())) process(number,false);
     }
 
-    /** {@inheritDoc} */
+    /** 按订单编号手动重试对应退款。 */
     @Override
     public void retry(Long orderId) {
         if(orderId==null || orderId<=0) throw new OrderBusinessException("订单不存在");
@@ -45,7 +45,7 @@ public class PaymentRecoveryServiceImpl implements PaymentRecoveryService {
         process(refund.getOutRefundNo(),true);
     }
 
-    /** {@inheritDoc} */
+    /** 领取退款处理权并查询或提交退款。 */
     @Override
     public void process(String number,boolean force) {
         RefundRequest claim=transactions.claim(number,force);
@@ -74,12 +74,13 @@ public class PaymentRecoveryServiceImpl implements PaymentRecoveryService {
         return JSON.parseObject(provider.refund(claim.getOutTradeNo(),claim.getOutRefundNo(),amount,amount));
     }
 
-    /** {@inheritDoc} */
+    /** 核对已取消订单的未决支付状态。 */
     @Override
     public void reconcileCancelled() {
         for(Orders order:orders.cancelledPaymentsToCheck(LocalDateTime.now().minusMinutes(5))) reconcileOrder(order.getId());
     }
 
+    /** 主动查询单笔订单支付状态并补偿遗漏结果。 */
     @Override
     public void reconcileOrder(Long orderId) {
         Orders order=orders.getById(orderId);
