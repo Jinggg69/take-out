@@ -3,6 +3,16 @@
 <p align="center">面向单店与小型连锁餐饮商家的多租户点餐与经营管理平台</p>
 
 <p align="center">
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-E76F00?style=flat-square&amp;logo=openjdk&amp;logoColor=white">
+  <img alt="Spring Boot 3.5.16" src="https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?style=flat-square&amp;logo=springboot&amp;logoColor=white">
+  <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3-42B883?style=flat-square&amp;logo=vuedotjs&amp;logoColor=white">
+  <img alt="管理端 TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white">
+  <img alt="管理端 Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&amp;logo=vite&amp;logoColor=white">
+  <img alt="uni-app 微信小程序" src="https://img.shields.io/badge/uni--app-%E5%BE%AE%E4%BF%A1%E5%B0%8F%E7%A8%8B%E5%BA%8F-07C160?style=flat-square&amp;logo=wechat&amp;logoColor=white">
+  <img alt="Redis 缓存" src="https://img.shields.io/badge/Redis-%E7%BC%93%E5%AD%98-DC382D?style=flat-square&amp;logo=redis&amp;logoColor=white">
+</p>
+
+<p align="center">
   <a href="#项目概述">项目概述</a> ·
   <a href="#功能介绍">功能介绍</a> ·
   <a href="#技术亮点">技术亮点</a> ·
