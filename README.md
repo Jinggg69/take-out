@@ -1,208 +1,139 @@
-# 均州点餐餐饮系统 · 多租户 SaaS 平台
+<h1 align="center">均州点餐餐饮系统</h1>
 
-面向单店及小型连锁餐饮商家的餐饮管理系统，逐步建设多租户、多门店和多种点餐方式支持。
+<p align="center">面向单店与小型连锁餐饮商家的多租户点餐与经营管理平台</p>
 
-小程序已升级 Vue 3 + Pinia，完成先选商家/门店及首页、点单、订单、我的四栏；后端提供商家发现、无选店的本人资料/地址及当前商家跨门店订单，保留门店业务隔离。均州鱼庄仅为其中一个租户。运行方式见 [小程序说明](weixin-uniapp/README.md)，接口与发布前置见 [小程序入口接口](api/小程序入口接口.md)。
+<p align="center">
+  <a href="#项目概述">项目概述</a> ·
+  <a href="#功能介绍">功能介绍</a> ·
+  <a href="#技术亮点">技术亮点</a> ·
+  <a href="#技术栈">技术栈</a> ·
+  <a href="#本地开发">本地开发</a>
+</p>
 
-管理端部分界面保留示例租户「均州鱼庄」的样式，小程序采用商家中立的功能界面，沿用现有 Java 后端。Vue 3 管理端的员工、分类、菜品、套餐、订单、工作台与数据统计页面均已接入路由和 API 适配。
+## 项目概述
 
-**当前源码已实现多租户、多门店、RBAC、三种履约和经营报表，并完成对应本地验证；真实商户联调、业务库发布迁移和部署验收仍由阶段7完成。**
+均州点餐是一套供单店和小型连锁餐厅使用的点餐系统。顾客用微信小程序下单，店员和店长用 Web 后台处理门店业务。平台管理员从同一个登录页进入平台后台，负责商户入驻。
 
-## 重构目标
+两个后台共用一套 Vue 3 工程。后端是一个 Spring Boot 应用，按公共组件、数据模型和业务服务划分 Maven 模块。
 
-- 多租户、多门店管理，以及数据库、缓存、消息与后台任务的数据隔离。
-- 堂食扫码点餐、到店自取、外卖配送三种业务方式。
-- 基于 RBAC 的员工操作权限和门店数据范围控制。
-- 门店维度的菜品、套餐上下架与可售状态管理。
-- Redis 缓存及门店经营数据报表。
-- Vue 3 管理端与微信小程序界面重构。
+## 功能介绍
 
-## 当前进展
+### 微信小程序
 
-下表的「已有实现」指当前源码与本地测试覆盖范围，不等于完成生产验证。阶段 1 已实施基线、认证、服务端计价、购物车一致性、超时任务、支付退款恢复与提交幂等；已有业务库升级、真实微信商户与真机验收仍需部署环境执行。增量迁移与部署边界见 [迁移说明](database/migrations/README.md)。本地详细证据位于被忽略的 docs/stage1 和 local-reports/stage1-remaining。
+- **选店页面**。顾客先选商家。商家只有一家门店时直接进入，有多家时再选具体门店。
+- **门店菜单**。查看当前门店的分类、菜品和套餐，点单时可以选口味和份数。
+- **购物车模块**。每家门店有自己的购物车，切换门店后会显示该店已选的商品。
+- **三种点餐方式**。堂食扫桌码，同桌可以继续加菜。到店自取凭取餐号由店员核销。外卖下单时会校验收货地址是否在门店的配送范围内。
+- **我的订单**。可以按门店和状态查看自己在当前商家的订单。符合条件的订单可以取消或再来一单。
+- **会员中心**。顾客可以开卡、查积分、领券，也可以用积分兑换优惠券。储值充值目前走模拟支付。
 
-| 范围 | 当前进展 | 仍需完成 |
-| --- | --- | --- |
-| Vue 3 管理端 | 独立 Vue 3 工程、品牌样式、登录与认证守卫、导航、请求封装、状态管理、营业状态操作和订单提醒 | 真实后端与部署环境联调；SaaS 门店切换和权限界面 |
-| 员工、分类管理 | 查询、分页、新增、编辑、启停；分类删除及关联限制对接 | 租户归属、门店任职、RBAC 和数据权限 |
-| 菜品、套餐管理 | 查询、分页、新增编辑、上下架、删除、图片上传、菜品口味及套餐组成配置 | 门店销售关系、沽清状态和统一可售判断 |
-| 订单管理 | 服务端报价、可售校验与明细快照；用户级事务锁；随机订单号与唯一约束；可选请求号幂等；条件超时取消与实际派送时间 | 多门店和多履约类型；真实部署验收 |
-| 购物车 | 按用户、商品类型/ID及口味识别；原子增减与归属限制；统一写锁、历史目标同款合并、重购整批回滚 | 门店维度拆分、索引与数据库唯一约束的进一步加固 |
-| 工作台、数据统计 | 工作台页面、统计图表、日期筛选、导出调用及异常反馈已迁移 | 阶段6已补齐真实接口、按店授权汇总与同筛选导出；生产部署验收仍需执行 |
-| 修改密码 | 当前员工身份、旧密码、输入及原子更新已有回归；改密事务撤销全部管理端会话，Vue 3 端清除认证并跳转登录；新密码使用 BCrypt，旧 MD5 在成功登录时升级 | 部署前执行密码列扩容 |
-| 微信小程序 | Vue 3 + Pinia；先选商家/门店与四栏，支持堂食扫码、自取、外卖、规格购物车、当前商家订单、共用地址及交易恢复 | 微信开发者工具和真机联调、真实微信商户支付验收 |
-| 登录与用户归属 | 员工登录、微信用户登录、JWT；订单及地址簿归属检查；管理端持久会话撤销、员工状态检查、请求上下文清理及敏感日志处理 | 租户和门店上下文、RBAC；微信用户会话撤销策略 |
-| 支付与退款 | RSA验签后解密；商户/应用/付款人/金额核对；重复支付幂等；持久退款意图、租约重试、通知/查询确认及迟到支付核查 | 真实微信商户、通知公网地址与对账验收；异常退款人工处理 |
-| Redis | 用户端菜品、套餐列表缓存（按租户、门店和分类隔离）、营业状态；菜单变更提交后切换缓存版本，默认180秒过期；工作台与经营报表展示缓存按租户/门店集合/日期/视图隔离，默认15或120秒过期 | 真实部署验收；细节见[菜单缓存说明](backend/junzhou-take-out/MENU_CACHE.md)与[报表缓存说明](backend/junzhou-take-out/REPORT_CACHE.md) |
-| 多租户、多门店、RBAC | 已明确重构方向 | 数据模型、授权和隔离链路尚未落地 |
+### 商户后台
 
-### Vue 3 管理端
+- **菜单管理**。维护分类、菜品和套餐，按门店设置上下架和沽清状态。
+- **门店设置**。配置营业时间、点餐方式和费用。
+- **订单处理**。后台会提示新订单。店员可以在这里接单、安排配送或核销自取单。
+- **堂食桌台**。配置桌台和桌码，顾客扫码后进入该桌当前桌次，店员可在用餐结束后关闭桌次。
+- **经营报表**。查看实收、已确认退款、净收款和商品销量。员工可以汇总授权门店的数据，再按页面筛选条件导出 XLSX。
+- **员工管理**。给员工分配角色，设置任职门店。
+- **会员管理**。设置会员等级和标签，维护储值套餐和优惠券。
+- **积分管理**。给选中的会员批量赠分，按筛选条件导出积分流水。
+- **首页装修**。编辑轮播图、公告和活动入口，调整模块顺序和主题色。草稿可以在后台预览，发布后顾客才会看到新版首页。
 
-当前主要开发入口为 `frontend/junzhou-admin-vue3`。七个业务菜单分别为工作台、数据统计、订单管理、套餐管理、菜品管理、分类管理和员工管理。
+### 平台后台
 
-迁移沿用现有接口路径和 Token 协议。页面包含加载、空数据、失败和重试反馈；工作台和统计接口未就绪时展示相应状态，不使用模拟经营数据代替接口结果。
+- **商户管理**。开通商户时同时创建首家门店、商户管理员和初始权限。后续可以修改商户资料、启停商户或做逻辑删除。
+- **门店管理**。可以为已有商户新增门店，也可以修改门店资料、启停门店或做逻辑删除。
 
-管理端保留营业状态、修改密码和 WebSocket 订单提醒入口；这些功能需分别核对真实后端的支持情况，不能仅依据前端按钮或接口定义判断整条链路已可用。
+平台账号使用独立会话，初始化方式见 [平台管理员说明](database/platform-admin.md)。
 
-### 后端业务基础
+## 技术亮点
 
-当前后端已具备：
+### 多租户数据隔离
 
-- 员工登录、微信用户登录及 JWT 认证。
-- 员工、分类、菜品、口味、套餐和套餐菜品关系管理。
-- 基于用户的购物车、地址簿、订单提交与历史查询。
-- 下单时的地址归属校验和基于骑行路线的 5 公里配送范围校验。
-- 订单与明细写入、清购物车的事务处理。
-- 支付预下单、支付通知处理、订单状态流转和退款相关逻辑。
-- 菜品与套餐缓存、营业状态、WebSocket 和订单定时任务。
+商户共用一套 MySQL 表，每个商户对应一个租户。菜品、套餐等商户数据用 `tenant_id` 标记归属，订单和购物车还记录 `store_id`。门店与菜品的上架关系使用带 `tenant_id` 的复合外键，数据库会拦下跨商户的关联。详见 [数据归属约定](database/tenant-ownership-contract.md)。
 
-这些实现目前仍以单店为前提。现有订单状态数量统计也不能替代经营报表服务。
+- **请求**。管理端通过身份验证后，后端从员工记录里查出所属租户，再检查请求指定的门店是否在员工的授权范围内。小程序访问门店业务时用 `X-Store-Id` 提交门店选择，租户 ID 由后端查询门店归属得出。
+- **SQL**。以门店订单详情为例，MyBatis 用订单 ID 查询时还会限定当前租户和门店，顾客端再加上本人用户 ID。购物车的读取和更新也按租户、门店、用户限定范围。
+- **缓存**。门店菜单和营业状态的 Redis 键都有租户和门店 ID，各门店分别读写自己的缓存。
+- **订单提醒**。WebSocket 连接绑定握手时校验过的租户和门店，推送前复查授权，只向与订单归属匹配的连接发送。
+- **后台任务**。订单超时处理从候选订单取出租户和门店，建立该笔订单的处理范围后再更新状态。
 
-### 管理端认证
+### 员工权限
 
-- 管理端 JWT 使用随机 `jti` 关联 MySQL `admin_session`。每次受保护请求验证签名、有效期、会话和员工启用状态；请求开始及完成时清理 `BaseContext`。
-- 退出撤销当前登录会话；禁用账号、修改密码在同一数据库事务中撤销该员工全部会话。重新启用不会恢复旧会话，撤销在事务提交后的下一次认证检查生效。
-- 会话签发锁定员工行并重新核对状态和密码快照。会话和撤销状态保存在数据库中；认证查询故障返回 HTTP 503，拒绝访问。
-- 不再记录原始密码、微信登录 code 或完整 JWT；敏感对象字段从 `toString()` 排除，员工及认证会话 Mapper 使用 INFO 日志级别。接口 JSON 保持兼容。
-- 接口路径和 `token` 请求头沿用原协议。旧版无 `jti` 的管理端 JWT 会返回 401，需要重新登录；Vue 3 管理端改密成功后跳转登录页。
+商户后台通过 RBAC 检查员工能否接单、退款或核销。角色的数据范围可以设为当前门店、指定门店或本租户的全部门店。
 
-已有数据库升级时，必须先执行 [会话表增量迁移](database/migrations/README.md)，再部署后端。阶段 3.5 还需执行 [员工密码字段扩容](database/migrations/20261105_01_employee_password_hash.sql)。新密码使用 BCrypt，旧 MD5 在成功登录并签发会话的同一事务内升级。
+### 订单计价
 
-### 下单计价与可售校验
+结算时，后端重新检查商品可售状态并计算费用。下单成功后，商品名称、单价和费用写进订单快照，日后改价也能按下单时的记录查看。
 
-`GET /user/order/quote` 需要用户认证，返回当前购物车的商品明细、商品小计、打包费、配送费与总额。价格、名称和图片读取当前数据库，购物车旧价格与客户端费用不作为计价依据。套餐自身及其组成菜品均需启售，商品缺失或数量异常会拒绝结算。
+### 购物车并发
 
-现行规则为：商品单价 × 购买数量之和，加每份 1 元打包费及每单 6 元配送费；套餐按购买份数计算打包费。后端使用 BigDecimal 精确计价，拒绝异常价格、精度和超出数据库范围的金额。
+加菜、减菜和下单共用用户行锁。创建订单、写入明细和清空本次购物车在同一个事务里提交。
 
-提交时重新计价，与客户端确认的 `amount` 比较；不一致时不创建订单。实际 `packAmount`、总金额和明细单价由后端写入，已生成订单保留历史快照。小程序进入结算页先获取报价；获取失败禁止提交，提交失败刷新报价后等待用户再次操作，不自动重提订单。
+### 下单幂等
 
-步骤 6 不新增数据库表或列。部署时先发布后端报价接口，再发布小程序；旧后端没有报价接口，新小程序会阻止下单。认证加固所需的会话表迁移仍需按上述说明执行。
+提交结果不明时，小程序用原来的 `clientRequestId` 和请求内容重试。后端识别出同一次提交后，返回已创建的订单。
 
-### 购物车口味与并发一致性
+### 履约状态
 
-购物车按当前用户、菜品或套餐类型、商品 ID、口味完整组合识别。同菜不同口味分别计数；空口味统一处理，套餐不区分口味。修改旧同款时合并其重复行并保留总数量，不改其他口味及用户的数据。
+配送、自取、堂食各自使用对应的履约状态，例如自取单会从制作中进入待取，再由店员核销。
 
-加菜、减菜、清空、再来一单和提交订单，在事务的首次业务查询前统一锁定当前用户行。数量通过归属限定的原子 SQL 增减，减到零删除；下单持锁至写订单、明细和清空购物车全部提交，等待中的加菜随后进入新购物车。重购按当前商品信息合并，任一商品失效则整批回滚。
+### 取餐号
 
-全部应用实例需使用同一套写锁规则。用户行锁按用户划分；本次订单生命周期迁移已补充 shopping_cart.user_id 索引，减少按用户扫描造成的锁等待。直接写数据库的外部程序不受本事务协议保护，购物车 SKU 唯一索引尚未引入。
+取餐号按门店分别编号，以北京时间为准，每天从 1 开始。
 
-### 订单超时、提交幂等与支付退款
+### 支付确认
 
-超过15分钟的待付款且未支付订单通过条件 SQL 取消；并发已支付订单不会被旧扫描结果覆盖。配送中订单仅在已付款、存在实际派送时间且超过1小时后自动完成；历史缺少派送时间的记录跳过。
+微信支付 API v3 的回调先验签，再核对对应订单及金额。回调迟到时，可以主动查单确认支付结果。本地开发可以用模拟收银台走同一套确认流程。详见 [模拟支付说明](database/mock-payment.md)。
 
-新订单使用32位随机号，数据库保护订单号、微信交易号和用户请求号的唯一性。新小程序为每次结算生成 clientRequestId；网络或服务端不确定失败后保留原请求内容与请求号，供用户显式重试。服务端按用户串行处理，相同请求返回原订单，改变内容重用请求号会被拒绝；旧客户端不传请求号仍可下单，但没有该幂等保障。
+### 退款恢复
 
-支付与退款通知仅接受POST，先使用指定平台公钥/证书验证原始报文，再解密并核对关联信息。重复支付不重复变更状态或广播；已取消订单迟到支付会持久化同号全额退款意图，保持订单取消。
+系统把退款请求写入数据库，由后台任务查询结果并按状态重试。收到成功通知或查到退款成功后，才更新为已退款。
 
-取消订单与退款请求同事务落库；后台每分钟领取到期请求，在数据库事务外访问微信。PROCESSING保持处理中，仅通知或查询确认SUCCESS才标已退款；超时先查询原退款号，明确不存在才以同号重试。CLOSED/ABNORMAL显示异常并停止自动重试，管理员可调用 `POST /admin/order/{id}/refund/retry` 核查；异常资金处理仍需遵循微信商户流程。历史已标退款记录仅查询核验，不自动重新退款。当前只支持同单全额退款。
+### 菜单缓存
 
-小程序收银台返回后通过 `POST /user/order/{id}/payment/confirm` 核查本人当前门店订单，最多查询6次、间隔2秒，仅数据库已确认付款且未取消/退款才显示支付成功。取消或不确定失败也查询，未确认时提示稍后查看订单；防重复点击，离页停止轮询，返回时恢复核查。该接口先检查归属，使用订单原支付账户查微信，再复用通知相同的严格校验与幂等确认；查单失败保留未确认状态。
+门店菜单按分类缓存。修改菜单的事务提交后，系统切换该租户的缓存版本，下次读取会重新加载菜单。详见 [菜单缓存](backend/junzhou-take-out/MENU_CACHE.md)。
 
-后台也核查正常待付款订单，NOTPAY/USERPAYING不关单。待付款查单按订单以条件SQL领取，间隔3秒，已取消订单间隔5分钟。支付恢复使用独立单线程、无排队执行器，忙时跳过重叠触发；退款、取消支付、待付款支付每类每轮最多100笔、15秒后不再领取下一笔，单笔网络调用仍受HTTP超时限制。分页位置跨轮保留，扫描至末尾后从头开始，进程重启从头幂等重扫，避免积压占用其他订单定时任务。
+### 报表缓存
 
-上线前必须按 [迁移顺序](database/migrations/README.md) 停止旧实例、升级数据库并切换全部后端。支付配置需包含商户私钥、APIv3密钥，以及平台证书或 `WECHAT_PLATFORM_PUBLIC_KEY_ID`/`WECHAT_PLATFORM_PUBLIC_KEY_FILE_PATH`；退款通知指向 `/notify/refundSuccess`，支付通知指向 `/notify/paySuccess`。`PAYMENT_JOBS_ENABLED=false` 可暂停支付核查和退款恢复任务，不会关闭原有订单超时任务。缺少商户配置时不执行恢复任务；缺少有效验签配置时通知失败关闭。
+工作台和经营报表按租户、授权门店集合、日期范围和视图缓存。导出时直接查询数据库。详见 [报表缓存](backend/junzhou-take-out/REPORT_CACHE.md)。
 
 ## 技术栈
 
-| 层级 | 当前技术 |
-| --- | --- |
-| 后端 | Java 21、Spring Boot 3.5.16、Spring MVC、Spring 事务与 AOP |
-| 数据访问 | MyBatis XML / 注解 SQL、PageHelper、Druid、MySQL |
-| 缓存 | Spring Data Redis、Spring Cache |
-| 认证与消息 | JWT、自定义拦截器、WebSocket、Spring 定时任务 |
-| 外部服务 | 微信登录与支付、阿里云 OSS、百度地图配送范围校验 |
-| 新管理端 | Vue 3、TypeScript、Vite、Pinia、Vue Router 4、Element Plus、Axios、Sass |
-| 小程序 | Vue 3、uni-app、Pinia、uni-ui、Vite |
-| 测试 | JUnit、Spring Test、部分 H2 集成测试、Node.js 测试 |
-| 部署配套 | 生产环境需配置静态资源托管与接口代理 |
-
-三个后端模块统一以 Java 21 为 Maven 编译目标（`--release 21`，class major version 65）。推荐用 JDK 21 构建和运行。已在 OpenJDK 21.0.13.1 和 Maven 3.9.11 上验证打包、启动和全量测试。Spring Boot 3.5.16 是 3.5 系列最后一个开源维护版本。
-
-## 项目结构
-
-```text
-take-out/
-├── backend/
-│   └── junzhou-take-out/
-│       ├── pom.xml                 # Maven 聚合工程
-│       ├── junzhou-common/             # 通用工具、异常、返回结构、上下文及配置
-│       ├── junzhou-pojo/               # Entity、DTO、VO
-│       └── junzhou-server/             # Controller、Service、Mapper、定时任务、WebSocket
-├── frontend/
-│   ├── junzhou-admin-vue3/         # 当前 Vue 3 管理端
-├── weixin-uniapp/                  # 微信小程序源码与测试
-├── database/
-│   ├── junzhou.sql                    # 单店数据库初始化脚本
-│   └── 数据库设计文档.md
-├── api/                           # 管理端、用户端接口定义
-├── scripts/                       # 本地 Redis 管理脚本与说明
-├── tools/                         # 本地开发工具，已忽略
-└── brand-review/                   # 本地界面检查材料，已忽略
-```
-
-后端模块依赖为 `junzhou-server → junzhou-common`、`junzhou-server → junzhou-pojo`。目前是一个 Spring Boot 应用，三个 Maven 模块不代表三个独立服务。
-
-后端 Maven 坐标和 Java 包名已统一为 `com.junzhou`，启动类为 `com.junzhou.JunzhouApplication`。当前本机数据库名已切换为 `junzhou_take_out`；`sky.*` 配置键继续兼容，本地历史报告、备份与旧源码归档保留原名。
+| 层级         | 技术                                                                            | 工程目录                                                   |
+| ------------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 管理端       | Vue 3.5、TypeScript、Vite 8、Pinia、Vue Router、Element Plus、Axios             | [frontend/junzhou-admin-vue3](frontend/junzhou-admin-vue3) |
+| 微信小程序   | uni-app、Vue 3.4、Pinia、uni-ui                                                 | [weixin-uniapp](weixin-uniapp)                             |
+| 后端         | Java 21、Spring Boot 3.5.16、Spring MVC、MyBatis、Maven                         | [backend/junzhou-take-out](backend/junzhou-take-out)       |
+| 数据库与缓存 | MySQL、Redis、Druid、PageHelper                                                 | [database](database)                                       |
+| 接口与集成   | Springdoc OpenAPI、WebSocket、Apache POI、微信支付 API v3、阿里云 OSS、百度地图 | [api](api)                                                 |
 
 ## 本地开发
 
-以下命令以仓库根目录为起点，每组命令在独立终端中执行。启动前需要准备本地配置和外部服务；详细命令与已执行范围见 [本地开发说明](docs/stage1/development.md) 和 [验证记录](docs/stage1/verification.md)。
+准备 JDK 21、Maven 3.6.3+、MySQL 8.4、Redis 和 Node.js 22.18+。小程序联调还需微信开发者工具。每组命令都从仓库根目录开始执行，后端和两个前端各用一个终端。
 
-### 1. 准备环境与数据库
+### 1. 初始化数据库
 
-- 安装 JDK 21、Maven 3.6.3 或更新版本和 MySQL。构建前用 `mvn -version` 确认 Maven 使用正确的 JDK。
-- 新管理端要求 Node.js `>=22.18.0`，具体依赖以其 `package.json` 和锁文件为准。
-- 准备 Redis；小程序使用 HBuilderX 与微信开发者工具。
-- 支付、图片上传和配送范围校验分别需要微信支付、OSS、百度地图配置。
+启动 MySQL，再用客户端连接，例如运行 `mysql -u root -p`。以下命令会创建 `junzhou_take_out` 并重建其中的表，仅在可重建的开发库中执行。已有数据库请按 [增量迁移说明](database/migrations/README.md)升级。
 
-`database/junzhou.sql` 创建并使用 `junzhou_take_out` 数据库，包含 `DROP TABLE IF EXISTS`。仅在确认可重建的开发库中初始化；已有数据的数据库需要备份和增量迁移，不能直接执行该脚本升级。
-
-已有库按迁移说明依次执行 `database/migrations/20261026_01_admin_session.sql`、`database/migrations/20261027_01_order_payment_lifecycle.sql`，再发布新后端。全新初始化脚本已包含会话表、订单生命周期字段及退款表。
-
-### 2. 配置 Java 后端
-
-主配置为 `backend/junzhou-take-out/junzhou-server/src/main/resources/application.yml`，默认激活 `dev`。
-
-在同目录准备被 Git 忽略的 `application-dev.yml`，配置至少包括：
-
-无敏感值的示例为 `application-dev.example.yml`；仅在本地文件不存在时复制，已有配置不要覆盖。打包会排除本机 `application-dev.yml`。
-
-| 配置范围 | 配置项或环境变量 |
-| --- | --- |
-| MySQL | `sky.datasource.driver-class-name`、`host`、`port`、`database`、`username`、`password` |
-| Redis | Boot 3.5 使用 `spring.data.redis.*`。项目继续读取 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`、`REDIS_DATABASE`，密码可回退到 `sky.redis.password` |
-| 配送范围 | `SHOP_ADDRESS`、`BAIDU_MAP_AK` |
-| OSS | `ALI_OSS_ENDPOINT`、`ALI_OSS_REGION`、`ALI_OSS_ACCESS_KEY_ID`、`ALI_OSS_ACCESS_KEY_SECRET`、`ALI_OSS_BUCKET_NAME` |
-| 微信登录与支付 | `sky.wechat` 下的应用、商户、证书、密钥和通知地址，具体环境变量见主配置 |
-| JWT | `JWT_ADMIN_SECRET`、`JWT_USER_SECRET`，主配置不再提供固定签名密钥 |
-
-不要把本机密码、支付私钥或第三方密钥写入 README。配送地址或地图 AK 缺失时，当前配送范围校验会拒绝下单；支付与上传也需要相应配置才能联调。
-
-### 3. 启动 Redis 和后端
-
-已准备仓库配套的本地 Redis 时，可在根目录运行：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\redis.ps1 start
-powershell -ExecutionPolicy Bypass -File .\scripts\redis.ps1 status
+```sql
+SOURCE database/junzhou.sql;
+SOURCE database/migrations/20261103_02_payment_account.sql;
+SOURCE database/migrations/20261112_01_merchant_discovery.sql;
 ```
 
-该脚本依赖被忽略的本地 Redis 安装，并非全新检出后的自动安装器。也可以使用自行安装的 Redis，保持连接配置一致。
+### 2. 启动后端
 
-在仓库根目录运行后端检查与启动命令。JWT 密钥需要先通过环境或自己的外部配置提供：
+启动 Redis。将 `backend/junzhou-take-out/junzhou-server/src/main/resources/` 下的 [application-dev.example.yml](backend/junzhou-take-out/junzhou-server/src/main/resources/application-dev.example.yml) 复制为同目录的 `application-dev.yml`（已有配置可继续使用），配置 `DB_USERNAME`、`DB_PASSWORD`、`JWT_ADMIN_SECRET`、`JWT_USER_SECRET`。Redis 默认连接 `127.0.0.1:6379`，可通过 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_PASSWORD` 调整。
 
 ```powershell
-.\scripts\backend.ps1 -Goal package
-java -jar backend/junzhou-take-out/junzhou-server/target/junzhou-server-1.0-SNAPSHOT.jar --spring.config.additional-location=optional:file:backend/junzhou-take-out/junzhou-server/src/main/resources/
+mvn -f backend/junzhou-take-out/pom.xml -DskipTests package
+java -jar backend/junzhou-take-out/junzhou-server/target/junzhou-server-1.0-SNAPSHOT.jar --spring.config.additional-location=file:./backend/junzhou-take-out/junzhou-server/src/main/resources/
 ```
 
-默认端口为 `8080`。Swagger UI 入口是 [`/doc.html`](http://localhost:8080/doc.html)，OpenAPI 3 JSON 位于 [`/v3/api-docs`](http://localhost:8080/v3/api-docs)。上述构建入口会运行测试，已有缓存时可追加 `-Offline`。它支持 PATH、MAVEN_HOME、IntelliJ 内置 Maven 或显式 `-MavenPath`。
+后端默认监听 `8080`，接口文档见 [Swagger UI](http://localhost:8080/doc.html)。小程序登录需要配置 `WECHAT_APPID` 和 `WECHAT_SECRET`。外卖配送范围与图片上传分别使用百度地图和 OSS 配置。本地支付演示可在 `dev` 环境设置 `PAYMENT_CHANNEL=mock`，并为门店配置支付账户关联。详见 [模拟支付配置](database/mock-payment.md#启用)。
 
-从 2.7.3 升级时，将外部配置中的 `spring.redis.*` 改为 `spring.data.redis.*`。先用独立 MySQL 和 Redis 启动候选 JAR，验收登录、下单、订单提醒、支付回调和图片上传。仅升级 Spring Boot 不需要执行数据库迁移。从 `database/junzhou.sql` 初始化的联调库需补齐已有的[支付账户迁移](database/migrations/20261103_02_payment_account.sql)和[商家与门店发现迁移](database/migrations/20261112_01_merchant_discovery.sql)。模拟支付还需要[模拟支付表](database/migrations/20261112_02_mock_payment.sql)，将 `PAYMENT_CHANNEL` 设为 `mock`，并使用 `test`、`dev` 或 `demo` profile。环境有专用凭据时，再验证微信支付和 OSS。
-
-回滚时暂停流量，使用上一个发布 JAR，或从[升级前的 Git 提交](backend/junzhou-take-out/SPRING_BOOT_3_5_JAVA_21_UPGRADE_PLAN.md)重新构建。恢复该版本的启动参数和外部配置，包括 2.7 的 `spring.redis.*` 前缀。保留现有 MySQL 和 Redis 数据，确认旧版启动、登录、订单读取及支付通知可达后再恢复流量。
-
-### 4. 启动 Vue 3 管理端
+### 3. 启动管理端
 
 ```powershell
 cd frontend/junzhou-admin-vue3
@@ -210,163 +141,24 @@ npm ci
 npm run dev
 ```
 
-开发地址为 `http://127.0.0.1:8889/`，端口被占用时直接报错。
+打开 [管理端](http://127.0.0.1:8889/)。Vite 默认把管理端请求代理到本机 `8080`，可通过 `API_PROXY_TARGET` 更换商户 API 代理目标。首次创建平台账号见 [账号初始化](database/platform-admin.md#初始化第一个平台账号)。
 
-开发服务器默认把 `/api/employee/login` 转发到 `http://localhost:8080/admin/employee/login`。`API_PROXY_TARGET` 可覆盖 API 代理目标；`/ws` 代理保持 WebSocket 路径，不增加 `/admin` 前缀。Socket 实际使用的地址同时取决于前端模式配置。
-
-`VITE_*` 变量会进入浏览器资源，只能保存可公开配置。个人环境覆盖使用被忽略的 `.env.development.local` 等文件。
-
-### 5. 运行小程序
-
-1. 使用 HBuilderX 打开 `weixin-uniapp`。
-2. 在小程序配置中设置自己的 AppID，并与后端微信应用配置保持一致。
-3. 开发默认请求本机 8080。真机联调与发布请设置 `VITE_MINIAPP_API_BASE_URL` 为设备可访问的 HTTPS 源站，并按[发布说明](deploy/README.md)构建。
-4. 使用微信开发者工具运行，并按实际环境配置请求域名及相关能力。
-
-真机不能通过 `localhost` 访问开发电脑，需要改用设备可访问的后端地址。小程序已升级 Vue 3 + Pinia，可用 HBuilderX 或本目录的 npm 脚本编译；开发执行 `npm run dev:mp-weixin`，正式产物执行 `npm run build:mp-weixin`，微信开发者工具导入相应 `unpackage/dist/` 目录。
-
-### Nginx 
-
-本地使用 Vite 开发管理端、Spring Boot 提供接口时，不要求启动 Nginx。小程序也可以直接请求后端。
-
-Linux 单机发布包内提供 Nginx HTTPS 配置、systemd 服务和版本切换脚本。`/api/` 转发至后端 `/admin/`，小程序、平台后台、订单提醒和微信通知使用各自的后端路由。构建命令、生产配置及上线验收见[发布说明](deploy/README.md)。
-
-生产环境可以使用 Nginx 或其他部署入口处理静态资源、HTTPS 和请求转发。租户识别、RBAC 和数据隔离仍由后端负责。
-
-## 检查与测试
-
-2026-10-26 的检查记录为：后端初始 103 项通过，新增 12 项改密回归后全量 115 项通过并成功打包；Vue 3 完整检查通过（110 项单元/契约测试、2 项代理测试及类型检查、构建）；小程序 23 项通过。另完成独立 MySQL 下的 DDL、启动和改密 HTTP 验证，真实支付等外部链路尚未验证。完整证据见 [验证记录](docs/stage1/verification.md)。
-
-同日认证加固后，后端全量 150 项测试通过，Vue 3 完整检查通过（113 项单元/契约测试、2 项代理测试、lint、类型检查及构建）。新增覆盖管理端上下文清理、会话撤销、旧令牌拒绝、数据库故障、事务回滚、签发与改密/禁用交错，以及敏感字段日志与 JSON 兼容性。独立 MySQL 的增量迁移、真实 HTTP 认证、服务重启后的会话状态及运行日志检查通过；临时库已清理，现有业务库未迁移。
-
-步骤 6 后：后端全量 **184 项**、小程序 **33 项**通过；另在随机临时 MySQL 库运行 14 项关键回归，验证真实数据库下的报价、计价、写入、确认差额、配送范围和事务回滚。地图调用使用测试替身，未发起真实微信支付或地图请求；临时库已清理。独立目录可执行包构建通过，未切换现有运行服务，也未完成小程序真机验收。
-
-2026-10-27 步骤 7 后：后端全量 **208 项**、小程序 **35 项**、临时 MySQL **25 项**通过；另重复 25 次事务并发检查通过。修正了测试夹具的 PageHelper 初始化竞态，未修改生产依赖。购物车与重购/提交并发已有验证，仍未完成微信真机或生产部署验收。
-
-2026-10-27 步骤8—10后：后端全量 **282项**通过并成功打包；管理端 **126项单元/契约、2项代理**及lint、类型检查、生产构建通过；小程序 **80项**通过。随机临时MySQL库中完成 **107项**订单支付/超时回归与 **10项**增量迁移场景；最终JAR另完成 **8项**启动/HTTP检查。制品不含本机application-dev.yml，业务类为Java8字节码；临时进程和数据库已清理，真实业务库未修改。完整验收材料在本地忽略目录 `local-reports/stage1-remaining/`。真实微信商户、真机、地图、OSS和生产发布仍未验收。
-
-| 范围 | 已有测试内容 |
-| --- | --- |
-| Java 后端 | 用户认证、员工状态、菜品修改及删除、套餐管理、地址簿、订单支付退款、配送范围、公共字段填充、Redis 等 |
-| Vue 3 管理端 | 请求封装、环境配置、认证、员工、分类、菜品、套餐、订单、消息提醒、工作台、统计及代理行为 |
-| 小程序 | 地址保存、结算费用与提交、配送时间选择 |
-
-前端检查与构建，在新管理端目录执行：
+### 4. 运行微信小程序
 
 ```powershell
-npm run lint
-npm run test:unit
-npm run test:proxy
-npm run type-check
-npm run build
-# 或执行组合检查
-npm run check
+cd weixin-uniapp
+npm ci
+npm run dev:mp-weixin
 ```
 
-后端测试，在仓库根目录执行：
+在微信开发者工具中导入 `weixin-uniapp/unpackage/dist/dev/mp-weixin`，使用与后端微信登录配置一致的 AppID。开发默认请求 `http://localhost:8080`，真机联调通过 `VITE_MINIAPP_API_BASE_URL` 指定设备可访问的后端地址。H5 界面开发可运行 `npm run dev:h5`。详见 [小程序运行说明](weixin-uniapp/README.md)。
 
-```powershell
-.\scripts\backend.ps1 -Goal test
-```
+### 5. 检查与构建
 
-部分后端测试使用自行建表的 H2 数据库；`HttpClientTest` 使用 MockMvc 离线验证店铺状态和员工登录，不需要预先启动 8080 服务。Redis 集成测试仍需要启动并配置 Redis，不能把整套测试都当作完全离线测试。H2 与模拟支付测试不能替代真实 MySQL、微信支付和部署验证。
+| 工程   | 执行目录                      | 命令                                           |
+| ------ | ----------------------------- | ---------------------------------------------- |
+| 后端   | 仓库根目录                    | `mvn -f backend/junzhou-take-out/pom.xml test` |
+| 管理端 | `frontend/junzhou-admin-vue3` | `npm run check`                                |
+| 小程序 | `weixin-uniapp`               | `npm run check`                                |
 
-小程序测试，在 `weixin-uniapp` 目录执行：
-
-```powershell
-node --test tests/*.test.cjs
-```
-
-## 当前已知缺口
-
-后续重构需要先处理以下源码中可确认的问题：
-
-- 数据表与业务查询没有租户、门店边界；分类、菜品、套餐名称和员工用户名仍使用全局唯一约束。
-- 购物车已有口味区分、用户索引和事务并发保护，仍需 SKU 数据库唯一约束及未来门店边界。
-- 支付退款尚需真实商户、真机、通知公网接入和历史资金对账验收。
-- 用户催单 Controller 当前只返回成功，未调用催单业务；已有 WebSocket 采用全局连接广播，未按门店隔离。
-- `/workspace/*`、`/report/*` 已在阶段6实现，详见经营报表契约；小程序商户信息等剩余缺口按后续阶段处理。
-- 小程序中的桌台接口定义和店铺字段不代表已经实现堂食或多门店业务。
-
-上述问题需要专项验证和修复后再扩大业务范围。实际运行库是否与 `junzhou.sql` 一致，也需要在迁移前核对。
-
-## 分阶段重构计划
-
-阶段1—6已有源码实现与本地验证，具体以各阶段契约及较新验收记录为准；阶段7负责迁移、真实商户联调、真机和发布验收。
-
-| 阶段 | 依赖 | 主要工作 |
-| --- | --- | --- |
-| 1. 稳定单店基线 | 当前代码分析 | 统一构建配置，核对真实数据库与接口，修正金额、归属、购物车、超时任务及支付退款问题，完成真实联调 |
-| 2. 租户与门店基础 | 阶段 1 | 明确账号与商户关系，建立租户、门店和请求上下文；回填旧数据，覆盖 SQL、缓存、消息、通知与任务隔离 |
-| 3. 员工与 RBAC | 阶段 2 | 建立门店任职、角色权限、数据范围及门店切换；由后端执行授权 |
-| 4. 门店菜单与购物车 | 阶段 2、3 | 建立租户目录与门店销售关系，统一菜品和套餐可售判断，拆分门店购物车及缓存 |
-| 5. 三种点餐方式 | 阶段 4 | 服务端报价和订单快照、幂等提交；堂食桌台或桌次、自取凭证、门店配送、支付退款闭环 |
-| 6. 经营报表 | 阶段 3、5 | 定义营业额、退款、有效订单、销量口径，实现门店报表、授权汇总与导出 |
-| 7. SaaS 界面与发布验证 | 对应接口逐步稳定 | 在现有 Vue 3 工程上增加 SaaS 能力，继续重构小程序，完成端到端验证和数据库迁移演练 |
-
-优先沿用当前单体应用逐步拆分业务边界。租户数据隔离应覆盖读取、写入、关联表、批量操作、缓存与消息，不能仅通过列表参数或隐藏菜单实现。
-
-后续新增或重构的 Service 层业务服务采用接口与实现类：`service` 包定义 `XxxService` 接口，`service.impl` 包提供标注 `@Service` 的 `XxxServiceImpl`。接口方法编写 JavaDoc，说明用途、参数、返回值及有意义的异常；实现方法编写对应说明并标注 `@Override`，调用方依赖接口。
-
-## 文档入口与项目来源
-
-- 阶段1本地文档位于 `docs/stage1/`，步骤8—10说明为 `order-payment-lifecycle.md`、验收为 `remaining-verification.md`。docs按项目要求被Git忽略，GitHub不会包含它；可随仓库查看的升级说明为 [数据库迁移说明](database/migrations/README.md)。
-
-- 新管理端的运行方式与迁移边界：`frontend/junzhou-admin-vue3/README.md`、`PRODUCT.md`、`DESIGN.md`。
-- 数据库结构：`database/junzhou.sql`、`database/数据库设计文档.md`。
-- 接口定义：`api/管理端接口.json`、`api/用户端接口.json`；实际可用接口以当前 Controller 为准。
-- 本地 Redis：`scripts/redis.md`。
-- 接口限流与防频繁操作：[规则、配置与回退说明](backend/junzhou-take-out/RATE_LIMIT.md)。
-- 小程序功能与结算说明：[小程序说明](weixin-uniapp/README.md)；本地运行与联调：[小程序开发流程](weixin-uniapp/小程序开发流程.md)。
-
-
-
-
-### 阶段 5A 统一履约契约
-
-后端报价与提交支持 DELIVERY、PICKUP、DINE_IN，旧请求默认外卖。地址及地图仅用于外卖，自取验证联系人，堂食验证当前门店启用桌台；费用由服务端按类型计算，金额变化仍要求重新确认。履约状态独立保存，保留旧 status/payStatus；派送和自动完成仅处理外卖。提交幂等覆盖租户、门店、类型、履约参数及购物车内容。
-
-部署前执行 [5A 增量迁移](database/migrations/20261109_03_order_fulfillment.sql)。接口、状态表与兼容规则见 [5A 契约](database/order-fulfillment-stage5a.md)。自取核销、二维码/桌次和新类型的前端入口属于后续 5B/5C。
-
-
-### 阶段 5B 到店自取
-
-已实现自取下单、制作完成、待取及店员凭证核销；管理端支持履约筛选，小程序展示取餐号、门店、凭证及履约状态。独立核销权限、门店隔离与条件更新保证核销仅一次成功。部署前执行 [5B 迁移](database/migrations/20261109_04_order_pickup.sql)，并为员工角色配置新权限；完整接口与验证边界见 [5B 契约](database/order-pickup-stage5b.md)。当前业务库未迁移，MySQL 演练及真机验收尚待执行。
-
-
-### 阶段 5C 扫码堂食
-
-已实现桌台配置、可撤销桌码、顾客扫码确认与桌次、同桌加菜独立订单、堂食完成及结束桌次。下单验证桌码和本人当前桌次；关闭与提交共用桌台锁。管理端新增“堂食桌台”，小程序首页提供“扫码堂食”。部署顺序、权限和验证证据见 [5C 契约](database/dining-stage5c.md)。
-
-本地后端413项（1项条件跳过）、管理端140+2项及构建、小程序108项及微信小程序生产编译通过；5B修正迁移与5C迁移的临时MySQL库演练通过，业务库未修改。真实微信扫码和支付退款仍待部署环境验收。
-
-
-### 阶段6 工作台与经营报表
-
-已实现工作台、实收/确认退款/净收款趋势、独立订单事件计数、下单顾客、商品销量及XLSX导出。上海自然日口径，跨日退款计确认成功日；查询与导出共享日期及逐店权限验证，支持授权多店汇总。导出保留逐订单事件和商品快照供核对。
-
-部署前执行 [报表索引迁移](database/migrations/20261110_01_report_indexes.sql)，并保留后端的JVM及数据库会话时区设置。完整指标、接口、限制及回退说明见 [阶段6契约](database/report-stage6.md)。工作台与经营报表的 Redis 展示缓存（默认工作台/含今天15秒、历史120秒，导出始终查库）见 [报表缓存说明](backend/junzhou-take-out/REPORT_CACHE.md)。本地后端416项（1项条件跳过）及打包、管理端143+2项及生产构建、小程序108项、临时MySQL真实查询与EXPLAIN验证通过；业务库未迁移，真实发布验收属于阶段7。
-
-## 会员管理（模拟充值）
-
-管理端“会员管理”提供会员列表、等级、标签、积分流水、储值管理、优惠券和会员设置；小程序从“我的 → 会员中心”显式开卡，查看资产、充值、领券和积分兑换。现有微信用户不会自动加入所有商户。
-
-会员按商户隔离，同商户跨店通用。积分、本金、赠送余额、优惠券和等级消费按 MOCK/WECHAT 环境分开；当前仅接通模拟充值，不涉及真实资金。充值套餐由商户创建，系统不预置余额或赠送活动。
-
-结算支持等级/优惠券、积分抵扣及余额与模拟支付组合；下单冻结资产，支付消耗，未付取消释放。全额退款按原支付分摊退回余额/优惠券/积分，并回滚消费赠分；有资金流水的会员停用后保留历史。已完成订单可由有权限的管理员申请全额原路退款。
-
-现有开发库升级执行 [会员增量迁移](database/migrations/20261117_02_membership.sql)，先备份并参照 [迁移说明](database/migrations/README.md) 核对前置表。新装 `database/junzhou.sql` 已含会员表及默认等级；订单支付基础配置仍遵循原迁移流程。初始等级门槛为 0/500/2000 元且都不打折；默认满 1 元赠 1 积分、100 积分抵 1 元、最多抵优惠后商品金额 10%，可由商户修改。
-
-验证：`scripts/backend.ps1` 运行后端测试；管理端运行 `npm run lint`、`npm run test:unit`、`npm run build`；小程序运行 `npm test`、`npm run build:h5`、`npm run build:mp-weixin`。`python scripts/test-membership-migration.py` 只在独立随机本地 MySQL 库验证迁移，结束后清理该测试库。
-
-## 小程序首页装修
-
-商户管理员在「页面装修」编辑首页轮播图、公告和活动入口，调整模块顺序及首页主题色。保存草稿可继续编辑，发布后才更新顾客首页。同一商户下各门店共享装修，门店的地址、费用、营业状态和点餐方式仍来自各自配置。恢复默认后，顾客重新看到平台默认首页，商户的草稿继续保留。
-
-已有数据库升级执行 [首页装修迁移](database/migrations/20261118_01_home_decoration.sql)，再更新后端、管理端和小程序。轮播图使用现有图片上传与 OSS 配置，部署时请确认微信小程序能访问对应 HTTPS 图片域名。运行 `python scripts/test-home-decoration-migration.py` 可在独立 MySQL 库检验迁移。
-
-## 积分管理
-
-「积分管理」提供商户积分概览、会员积分、流水与规则。赠分可跨页勾选最多 100 名启用会员；同一批次一起入账，赠分优先抵扣待扣积分。导出按流水页的查询条件生成 Excel，单次最多 31 天和 10,000 条。页面和导出分别遵循当前的模拟或真实积分环境。
-
-升级已有数据库前先备份，应用 [积分管理迁移](database/migrations/20261118_02_points_management.sql) 后部署后端和管理端。迁移为既有商户管理员增加批量赠分和流水导出权限。小程序会员中心沿用原有积分及流水接口。
+真实微信支付、退款通知和真机流程需使用对应的商户、域名和设备完成联调。生产配置与发布步骤见 [部署手册](deploy/README.md)。
