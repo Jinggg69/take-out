@@ -107,6 +107,24 @@ class MyOrdersIsolationTest {
         assertEquals(404,assertThrows(MiniappApiException.class,()->detail(2,101)).getStatus());
     }
 
+    @Test void listFetchesDetailsOnceAcrossStoresAndPreservesEmptyOrders() throws Exception {
+        for (int id = 200; id < 248; id++) order(id,42,1,11,5,1,null);
+        db.update("delete from order_detail where order_id=246");
+        db.update("insert into order_detail values(1,247,'first','photo',3,1,'mild')");
+        db.execute("SET QUERY_STATISTICS TRUE");
+        JsonNode page = list(1L,null,null,null,1,50);
+        assertEquals(50, page.get("records").size());
+        assertEquals("first", page.at("/records/0/items/0/name").asText());
+        assertEquals("Dish247", page.at("/records/0/items/1/name").asText());
+        assertEquals(5, page.at("/records/0/totalQuantity").asInt());
+        assertTrue(page.at("/records/1/items").isEmpty());
+        assertEquals("Dish102", page.at("/records/48/items/0/name").asText());
+        assertEquals(0, list(1L,null,null,null,2,50).get("records").size());
+        assertEquals(1, db.queryForObject("select sum(execution_count) from information_schema.query_statistics "
+                + "where lower(sql_statement) like '%from order_detail%' and lower(sql_statement) not like '%query_statistics%'",
+                Integer.class));
+    }
+
     @Test void currentMerchantCrossStoreIsAlwaysBoundToAuthenticatedUser()throws Exception {
         JsonNode result=list(1L,null,null,null,null,null);
         assertEquals(2,result.get("total").asInt());assertEquals("102",result.at("/records/0/orderId").asText());
@@ -158,6 +176,12 @@ class MyOrdersIsolationTest {
         assertEquals("Historical second",detail(1,102).get("storeName").asText());
     }
     @Test void detailAndLineItemSqlIndependentlyRejectForeignOwnership()throws Exception {
+        var ids = List.of(101L,102L,103L,104L,105L);
+        assertEquals(List.of(101L,102L), mapper.pageDetails(1L, null, ids).stream()
+                .map(com.junzhou.entity.OrderDetail::getOrderId).toList());
+        assertEquals(List.of(101L), mapper.pageDetails(1L, 11L, ids).stream()
+                .map(com.junzhou.entity.OrderDetail::getOrderId).toList());
+        assertTrue(mapper.pageDetails(1L, null, List.of()).isEmpty());
         Class<?> mc=Class.forName("com.junzhou.mapper.MyOrdersMapper");
         assertNull(mc.getMethod("detail",Long.class,Long.class).invoke(mapper,1L,103L));
         assertNull(mc.getMethod("detail",Long.class,Long.class).invoke(mapper,2L,102L));

@@ -207,6 +207,9 @@ class OrderPaymentModuleTest {
         assertEquals(1,orders.countByStatus(1));
         assertEquals(0,details.getByOrderId(20L).size());
         assertEquals("deleted product snapshot",details.getByOrderId(10L).get(0).getName());
+        assertEquals(java.util.List.of(10L), details.getByOrderIds(java.util.List.of(10L, 20L, 30L, 40L, 50L))
+                .stream().map(com.junzhou.entity.OrderDetail::getOrderId).toList());
+        assertTrue(details.getByOrderIds(java.util.List.of()).isEmpty());
         com.junzhou.entity.OrderDetail own=new com.junzhou.entity.OrderDetail(); own.setOrderId(10L); own.setDishId(5L); own.setName("valid"); own.setNumber(1); own.setAmount(new BigDecimal("25"));
         com.junzhou.entity.OrderDetail foreign=new com.junzhou.entity.OrderDetail(); foreign.setOrderId(20L); foreign.setDishId(5L); foreign.setName("foreign"); foreign.setNumber(1); foreign.setAmount(new BigDecimal("25"));
         assertEquals(0,details.insertBatch(java.util.Arrays.asList(own,foreign)));
@@ -1190,6 +1193,33 @@ class OrderPaymentModuleTest {
             Thread.yield();
         }
         fail("Cart operation must wait for the preceding user's transaction");
+    }
+
+    @Test
+    void adminListFetchesDetailsOncePerPageAndPreservesOrder() throws Exception {
+        for (int id = 11; id <= 109; id++) addOrder(id, 42, 5, 1);
+        jdbc.update("insert into order_detail(id,order_id,name,number,amount) values "
+                + "(5,109,'second',1,1),(2,108,'other',3,1),(1,109,'first',2,1)");
+        jdbc.execute("SET QUERY_STATISTICS TRUE");
+        int expectedQueries = 0;
+        for (int size : new int[]{20, 100, 1}) {
+            mvc.perform(get("/admin/order/conditionSearch").header("token", adminToken())
+                            .param("page", "1").param("pageSize", String.valueOf(size)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(100))
+                    .andExpect(jsonPath("$.data.records.length()").value(size))
+                    .andExpect(jsonPath("$.data.records[0].orderDishes").value("first*2;second*1"));
+            assertEquals(++expectedQueries, detailQueryCount(), "pageSize=" + size);
+        }
+        mvc.perform(get("/admin/order/conditionSearch").header("token", adminToken())
+                        .param("page", "2").param("pageSize", "100"))
+                .andExpect(jsonPath("$.data.records.length()").value(0));
+        assertEquals(expectedQueries, detailQueryCount());
+    }
+
+    private int detailQueryCount() {
+        return jdbc.queryForObject("select coalesce(sum(execution_count),0) from information_schema.query_statistics "
+                + "where lower(sql_statement) like '%from order_detail%' and lower(sql_statement) not like '%query_statistics%'",
+                Integer.class);
     }
 
     @Test

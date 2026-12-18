@@ -43,6 +43,7 @@ sha256sum "$BACKUP_FILE" > "$BACKUP_FILE.sha256"
 | 7 | `20261118_01_home_decoration.sql` | 商户装修配置和权限 |
 | 8 | `20261118_02_points_management.sql` | 积分管理权限 |
 | 9 | `20261218_01_catalog_names.sql` | 分类、菜品、套餐名称在各自商户内唯一，核对三个名称索引的列顺序为 tenant_id、name |
+| 10 | `20261218_02_order_detail_index.sql` | 订单明细表具有以 order_id 开头的可见索引 |
 
 支付账户迁移若尚未执行，在订单生命周期和租户门店前置迁移完成后，依据 [支付账户说明](../payment-account-stage2.md) 设置同一会话中的真实历史商户号和 AppID，再执行 `20261103_02_payment_account.sql`。多门店历史订单须先核实真实归属。保留旧支付账户凭据供补查和退款使用。
 

@@ -16,6 +16,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** Customer history is scoped to the signed-in user and the required selected merchant. */
 @Service("myOrdersService")
@@ -32,13 +33,20 @@ public class MyOrdersServiceImpl implements MyOrdersService {
         int p=page==null?1:page, size=pageSize==null?10:pageSize;
         if(p<1 || size<1 || size>50 || (status!=null && (status<1 || status>6))) bad("分页或订单状态参数错误");
         if(storeId!=null && (storeId<=0 || mapper.ownedStore(merchantId,storeId)==0)) bad("门店不属于当前商家");
-        long total=mapper.count(merchantId,storeId,status,refundOnly);
-        List<MyOrderSummary> records=new ArrayList<>();
-        if(total>0) for(MyOrdersMapper.Row row:mapper.list(merchantId,storeId,status,refundOnly,(p-1L)*size,size)) {
-            List<OrderDetail> details=mapper.details(merchantId,row.getId());
-            MyOrderSummary result=new MyOrderSummary();fill(result,row,details);records.add(result);
+        long total = mapper.count(merchantId, storeId, status, refundOnly);
+        if (total == 0) return new PageResult(0, List.of());
+        List<MyOrdersMapper.Row> rows = mapper.list(merchantId, storeId, status, refundOnly, (p - 1L) * size, size);
+        if (rows.isEmpty()) return new PageResult(total, List.of());
+        List<Long> ids = rows.stream().map(MyOrdersMapper.Row::getId).toList();
+        Map<Long, List<OrderDetail>> details = mapper.pageDetails(merchantId, storeId, ids).stream()
+                .collect(Collectors.groupingBy(OrderDetail::getOrderId));
+        List<MyOrderSummary> records = new ArrayList<>(rows.size());
+        for (MyOrdersMapper.Row row : rows) {
+            MyOrderSummary result = new MyOrderSummary();
+            fill(result, row, details.getOrDefault(row.getId(), List.of()));
+            records.add(result);
         }
-        return new PageResult(total,records);
+        return new PageResult(total, records);
     }
 
     /** 读取当前用户可访问的指定订单详情。 */

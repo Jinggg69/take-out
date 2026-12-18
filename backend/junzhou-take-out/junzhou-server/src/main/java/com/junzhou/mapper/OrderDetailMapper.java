@@ -2,6 +2,7 @@ package com.junzhou.mapper;
 
 import com.junzhou.entity.OrderDetail;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
@@ -19,4 +20,7 @@ public interface OrderDetailMapper {
      * @return 订单明细列表
      */
     List<OrderDetail> getByOrderId(Long orderId);
+
+    /** 当前门店的订单页明细，顾客访问时还要校验本人身份。 */
+    List<OrderDetail> getByOrderIds(@Param("orderIds") List<Long> orderIds);
 }

@@ -1,30 +1,8 @@
 """Test new and upgraded catalog indexes in a disposable localhost MySQL schema."""
-import os
-import re
-import subprocess
-import uuid
-from pathlib import Path
+from mysql_fixture import DATABASE, fresh_schema, mysql
 
-DATABASE = Path(__file__).resolve().parents[1] / "database"
 MIGRATION = DATABASE / "migrations/20261218_01_catalog_names.sql"
 TABLES = ("category", "dish", "setmeal")
-
-
-def mysql(query, schema=None, error=None):
-    port = int(os.environ["CATALOG_MYSQL_PORT"])
-    args = ["mysql", "--no-defaults", "--no-login-paths", "--protocol=tcp", "-h127.0.0.1",
-            f"-P{port}", "-u" + os.environ["CATALOG_MYSQL_USER"], "--default-character-set=utf8mb4", "-BN"]
-    if schema:
-        args.append("--database=" + schema)
-    env = dict(os.environ, MYSQL_PWD=os.environ.get("CATALOG_MYSQL_PASSWORD", ""))
-    result = subprocess.run(args, input=query.encode(), env=env, capture_output=True)
-    stderr = result.stderr.decode(errors="replace")
-    if error is not None:
-        if result.returncode == 0 or error not in stderr:
-            raise AssertionError(f"Expected {error} but received {stderr}")
-    elif result.returncode:
-        raise AssertionError(stderr)
-    return result.stdout.decode().strip()
 
 
 def check_names(schema):
@@ -46,14 +24,7 @@ def check_names(schema):
 
 
 def verify(upgrade):
-    schema = "catalog_names_" + uuid.uuid4().hex
-    init = (DATABASE / "junzhou.sql").read_text(encoding="utf-8")
-    init, count = re.subn(r"(?im)^\s*(?:CREATE DATABASE\b[^;]*;|USE\b[^;]*;)", "", init)
-    if count != 2 or re.search(r"(?i)\bjunzhou_take_out\b", init):
-        raise RuntimeError("Review initializer schema selection")
-    mysql(f"CREATE DATABASE {schema};")
-    try:
-        mysql(init, schema)
+    with fresh_schema() as schema:
         if upgrade:
             migration = MIGRATION.read_text(encoding="utf-8")
             for table in TABLES:
@@ -69,8 +40,6 @@ def verify(upgrade):
             assert before == mysql(snapshot, schema), "Migration modified catalog rows"
         check_names(schema)
         mysql(MIGRATION.read_text(encoding="utf-8"), schema)
-    finally:
-        mysql(f"DROP DATABASE {schema};")
 
 
 if __name__ == "__main__":

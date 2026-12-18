@@ -15,6 +15,7 @@
 # Frontend dependencies and local Nginx installation
 **/node_modules/
 /.npm-cache/
+/scripts/__pycache__/
 /frontend/nginx-1.20.2/
 
 # Original frontend reference source (local only)

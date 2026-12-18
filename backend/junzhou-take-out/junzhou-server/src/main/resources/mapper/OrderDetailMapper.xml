@@ -27,4 +27,18 @@
         select * from order_detail where order_id=#{orderId} and exists
         (select 1 from orders where orders.id=order_detail.order_id <include refid="com.junzhou.mapper.OrderMapper.scope"/>) order by id
     </select>
+
+    <select id="getByOrderIds" resultType="com.junzhou.entity.OrderDetail">
+        select * from order_detail where
+        <choose>
+            <when test="orderIds != null and !orderIds.isEmpty()">
+                order_id in
+                <foreach collection="orderIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>1=0</otherwise>
+        </choose>
+        and exists (select 1 from orders where orders.id=order_detail.order_id
+            <include refid="com.junzhou.mapper.OrderMapper.scope"/>)
+        order by order_id,id
+    </select>
 </mapper>

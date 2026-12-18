@@ -4,6 +4,10 @@
 
 `junzhou.sql` 是全新开发库的初始化脚本，包含删除重建表的语句。已有数据库升级使用本目录增量脚本。
 
+## 20261218_02_order_detail_index.sql 订单明细查询索引
+
+新库已包含该索引。已有库在副本上评估索引构建时间和空间，备份后于低峰期执行 `SOURCE database/migrations/20261218_02_order_detail_index.sql;`。若已有以 `order_id` 开头的可见 B-tree 索引，重复执行会跳过建索引。回退应用可保留该索引。使用与菜单名称迁移相同的本地测试环境运行 `python scripts/test-order-detail-index.py`，核对查询计划和升级行为。
+
 ## 20261218_01_catalog_names.sql 商户内菜单名称唯一
 
 在租户归属迁移完成后执行。备份、暂停菜单写入并选中业务库，运行 `SOURCE database/migrations/20261218_01_catalog_names.sql;`。新建库已包含此变更。

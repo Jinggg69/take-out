@@ -34,6 +34,25 @@ public interface MyOrdersMapper {
     @Select("<script>"+USER+"select d.name,d.image,d.number,d.amount,d.dish_flavor from order_detail d join orders o on o.id=d.order_id where "+OWN+" and o.id=#{orderId} order by d.id</script>")
     List<OrderDetail> details(@Param("merchantId") Long merchantId,@Param("orderId") Long orderId);
 
+    @Select("<script>" + USER + """
+            select d.order_id,d.name,d.image,d.number
+            from order_detail d join orders o on o.id=d.order_id
+            where
+            """ + OWN + """
+            <if test="storeId != null">and o.store_id=#{storeId}</if>
+            <choose>
+                <when test="orderIds != null and !orderIds.isEmpty()">
+                    and d.order_id in
+                    <foreach collection="orderIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+                </when>
+                <otherwise>and 1=0</otherwise>
+            </choose>
+            order by d.order_id,d.id
+            </script>
+            """)
+    List<OrderDetail> pageDetails(@Param("merchantId") Long merchantId, @Param("storeId") Long storeId,
+                                  @Param("orderIds") List<Long> orderIds);
+
     @Select("<script>"+USER+COLUMNS+JOINS+"where "+OWN+" and not exists(select 1 from orders newer where newer.user_id=#{authenticatedUser} and newer.tenant_id=#{merchantId} and newer.store_id=o.store_id and (newer.order_time &gt; o.order_time or (newer.order_time=o.order_time and newer.id &gt; o.id))) order by o.store_id</script>")
     List<Row> filterStores(@Param("merchantId") Long merchantId);
 

@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 订单业务实现类
@@ -385,11 +386,13 @@ public class OrderServiceImpl implements OrderService {
         try {
             PageHelper.startPage(ordersPageQueryDTO.getPage(), ordersPageQueryDTO.getPageSize());
             Page<Orders> orders = orderMapper.pageQuery(ordersPageQueryDTO);
-            //封装订单列表，补充每个订单的商品明细
-            List<OrderVO> records = new ArrayList<>();
+            if (orders.isEmpty()) return new PageResult(orders.getTotal(), List.of());
+            List<Long> orderIds = orders.stream().map(Orders::getId).toList();
+            Map<Long, List<OrderDetail>> details = orderDetailMapper.getByOrderIds(orderIds).stream()
+                    .collect(Collectors.groupingBy(OrderDetail::getOrderId));
+            List<OrderVO> records = new ArrayList<>(orders.size());
             for (Orders order : orders) {
-                OrderVO orderVO = toOrderVO(order);
-                records.add(orderVO);
+                records.add(toOrderVO(order, details.getOrDefault(order.getId(), List.of())));
             }
             return new PageResult(orders.getTotal(), records);
         } finally {
@@ -444,11 +447,14 @@ public class OrderServiceImpl implements OrderService {
 
     /** 将订单记录和明细转换为查询结果。 */
     private OrderVO toOrderVO(Orders order) {
+        return toOrderVO(order, orderDetailMapper.getByOrderId(order.getId()));
+    }
+
+    private OrderVO toOrderVO(Orders order, List<OrderDetail> details) {
         OrderVO vo = new OrderVO();
         BeanUtils.copyProperties(order, vo);
         vo.setExternalPayAmount(com.junzhou.payment.OrderPaymentAmounts.external(order));
         vo.setMembership(memberSnapshot(order));
-        List<OrderDetail> details = orderDetailMapper.getByOrderId(order.getId());
         vo.setOrderDetailList(details);
         //拼接订单菜品信息，例如：鱼香肉丝*2;米饭*1
         StringBuilder orderDishes = new StringBuilder();
