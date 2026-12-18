@@ -19,6 +19,8 @@
     </modules>
     <properties>
         <java.version>21</java.version>
+        <!-- Keep nested JARs and the executable archive reproducible. release.json records the revision. -->
+        <project.build.outputTimestamp>2026-12-18T00:00:00Z</project.build.outputTimestamp>
         <maven.compiler.release>${java.version}</maven.compiler.release>
         <mybatis.spring>3.0.5</mybatis.spring>
         <lombok>1.18.40</lombok>

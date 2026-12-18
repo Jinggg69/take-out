@@ -12,9 +12,17 @@ python scripts/package-release.py miniapp-preview
 python scripts/package-release.py miniapp --api-origin https://YOUR-API-DOMAIN
 ```
 
-每次打包在 `release-output/` 生成 ZIP 和对应的 SHA-256 文件。服务器包使用已验收并登记在 `deploy/backend-candidate.json` 的后端 JAR，默认取 Maven 的 target 目录，也可以用 `server --jar PATH` 指定。升级后端后，重新用 Java 21 构建、验收并更新登记的源码提交与 JAR 校验值。服务器包内的 `release.json` 记录源码版本，`SHA256SUMS` 用于校验解包后的文件。
+每次打包在 `release-output/` 生成 ZIP 和对应的 SHA-256 文件。服务器包使用已验收并登记在 `deploy/backend-candidate.json` 的后端 JAR，默认取 Maven 的 target 目录，也可以用 `server --jar PATH` 指定。服务器包内的 `release.json` 记录源码版本，`SHA256SUMS` 用于校验解包后的文件。
 
 小程序验证包内采用 `https://api.example.invalid`。正式包需填已在微信公众平台登记的 HTTPS 源站，地址保留域名，省略 `/user` 等路径。构建前核对 `weixin-uniapp/manifest.json` 和 `weixin-uniapp/project.config.json` 的 AppID 与生产 `WECHAT_APPID`。正式 ZIP 解压后，使用微信开发者工具导入包含 `app.json` 的目录。
+
+## 更新后端候选版本
+
+1. 从干净的 Git 检出目录构建，保留完整提交历史。在隔离环境配置测试用 Redis，将 `CATALOG_MYSQL_TEST` 设为 `true`，提供本机测试库的 `CATALOG_MYSQL_PORT`、`CATALOG_MYSQL_USER`、`CATALOG_MYSQL_PASSWORD`。用 `mvn -v` 确认 Java 21。
+2. 运行 `mvn -B -ntp -f backend/junzhou-take-out/pom.xml clean verify`，确认 Maven 测试全部通过且没有跳过 MySQL 测试。在隔离库启动生成的 JAR，验收商家发现、权限、菜单、订单和 WebSocket。留存这一份 JAR 及验收记录。
+3. 用 `git rev-parse HEAD` 获取已验收的源码提交号，用 `Get-FileHash backend/junzhou-take-out/junzhou-server/target/junzhou-server-1.0-SNAPSHOT.jar -Algorithm SHA256` 获取校验值。将完整提交号和小写哈希写入 `deploy/backend-candidate.json`，单独提交登记文件，再打服务器包。
+
+Maven 固定归档时间，Git 统一 POM 和文本资源换行。在同一工具链上两次干净构建的 JAR 应有相同的 SHA-256。旧工作区若保留 CRLF 资源，请在全新检出目录复核。若打包仍提示不匹配，检查源码提交、JDK、Maven 和本地配置文件，使用已验收制品，保持源码与 JAR 双重校验。
 
 ## 首次部署
 

@@ -8,4 +8,9 @@ weixin-uniapp/utils/lib/dayjs.min.js linguist-vendored
 
 # Linux release files must survive Windows checkouts with Unix line endings.
 deploy/** text eol=lf
+# Maven includes each module's POM and resources in the release artifact.
+backend/junzhou-take-out/**/pom.xml text eol=lf
+backend/junzhou-take-out/**/src/main/resources/*.yml text eol=lf
+backend/junzhou-take-out/**/src/main/resources/mapper/*.xml text eol=lf
+backend/junzhou-take-out/**/src/main/resources/redis/*.lua text eol=lf
 frontend/junzhou-admin-vue3/src/vendor/** linguist-vendored
