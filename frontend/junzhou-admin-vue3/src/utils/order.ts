@@ -1,4 +1,4 @@
-import type { OrderAction, OrderQuery, OrderRecord } from '../api/order.ts'
+import type { OrderAction, OrderQuery, OrderRecord, RefundFilter } from '../api/order.ts'
 export const orderTabs = [{ value: 0, label: '全部订单' }, { value: 2, label: '待接单' }, { value: 3, label: '制作 / 待履约' }, { value: 4, label: '派送中' }, { value: 5, label: '已完成' }, { value: 6, label: '已取消' }]
 export const rejectionReasons = ['订单量较多，暂时无法接单', '菜品已销售完，暂时无法接单', '餐厅已打烊，暂时无法接单', '自定义原因']
 export const cancellationReasons = ['订单量较多，暂时无法接单', '菜品已销售完，暂时无法接单', '骑手不足无法配送', '客户电话取消', '自定义原因']
@@ -11,9 +11,19 @@ export function orderStatusLabel(status: number | string, order?: Pick<OrderReco
 export function orderRefundLabel(order: Pick<OrderRecord, 'payStatus' | 'refundStatus'>) {
   const labels: Record<string, string> = {
     REQUESTED: '退款处理中', PROCESSING: '退款处理中', VERIFYING: '退款待核验', SUCCESS: '退款成功',
-    CLOSED: '退款已关闭，请联系商家', ABNORMAL: '退款异常，请联系商家',
+    CLOSED: '退款已关闭', ABNORMAL: '退款异常',
   }
-  return labels[order.refundStatus || ''] || ({ 2: '退款待核验', 3: '退款处理中', 4: '退款异常，请联系商家' } as Record<number, string>)[Number(order.payStatus)] || ''
+  return labels[order.refundStatus || ''] || ({ 2: '退款待核验', 3: '退款处理中', 4: '退款异常' } as Record<number, string>)[Number(order.payStatus)] || ''
+}
+export function needsRefundReview(order: Pick<OrderRecord, 'refundStatus' | 'payStatus'>) {
+  return order.refundStatus
+    ? ['VERIFYING', 'CLOSED', 'ABNORMAL'].includes(order.refundStatus)
+    : [2, 4].includes(Number(order.payStatus))
+}
+export function canRetryMockRefund(order: OrderRecord, can: (action: string) => boolean) {
+  return order.paymentChannel === 'MOCK' && can('order:refund')
+    && ['REQUESTED', 'VERIFYING', 'PROCESSING', 'CLOSED', 'ABNORMAL'].includes(order.refundStatus ?? '')
+    && orderPaymentBreakdown(order).externalAmount > 0
 }
 export function orderActions(status: number | string, order?: Pick<OrderRecord, 'fulfillmentType' | 'fulfillmentStatus' | 'payStatus' | 'refundStatus'>): OrderAction[] {
   if (Number(status) === 5) return Number(order?.payStatus) === 1 && !order?.refundStatus ? ['refund'] : []
@@ -34,8 +44,17 @@ export function permittedOrderActions(order: OrderRecord, can: (action: string) 
   const codes: Record<OrderAction, string> = { accept: 'accept', reject: 'reject', cancel: 'cancel', refund: 'refund', delivery: 'deliver', complete: 'complete', ready: 'pickup:ready', verify: 'pickup:verify', dineComplete: 'dine:complete' }
   return orderActions(order.status, order).filter(action => can(`order:${codes[action]}`) && (!['reject', 'cancel'].includes(action) || can('order:refund')))
 }
-export function buildOrderQuery(state: { page: number; pageSize: number; number: string; phone: string; dates: string[] | null; status: number; fulfillmentType?: string; fulfillmentStatus?: string }): OrderQuery {
-  return { ...(state.fulfillmentType ? { fulfillmentType: state.fulfillmentType } : {}), ...(state.fulfillmentStatus ? { fulfillmentStatus: state.fulfillmentStatus } : {}), page: state.page, pageSize: state.pageSize, number: state.number || undefined, phone: state.phone || undefined, beginTime: state.dates?.[0] ? `${state.dates[0].slice(0, 10)} 00:00:00` : undefined, endTime: state.dates?.[1] ? `${state.dates[1].slice(0, 10)} 23:59:59` : undefined, status: state.status || undefined }
+export function buildOrderQuery(state: { page: number; pageSize: number; number: string; phone: string; dates: string[] | null; status: number; fulfillmentType?: string; fulfillmentStatus?: string; refundFilter?: RefundFilter | '' }): OrderQuery {
+  return {
+    ...(state.fulfillmentType ? { fulfillmentType: state.fulfillmentType } : {}),
+    ...(state.fulfillmentStatus ? { fulfillmentStatus: state.fulfillmentStatus } : {}),
+    ...(state.refundFilter ? { refundFilter: state.refundFilter } : {}),
+    page: state.page, pageSize: state.pageSize,
+    number: state.number || undefined, phone: state.phone || undefined,
+    beginTime: state.dates?.[0] ? `${state.dates[0].slice(0, 10)} 00:00:00` : undefined,
+    endTime: state.dates?.[1] ? `${state.dates[1].slice(0, 10)} 23:59:59` : undefined,
+    status: state.status || undefined,
+  }
 }
 export function orderReason(selected: string, custom: string, label: string) {
   if (!selected) throw new Error(`请选择${label}原因`)
@@ -63,7 +82,7 @@ export function orderPaymentBreakdown(order: Pick<OrderRecord, 'amount' | 'membe
   }
 }
 
-export function orderBill(order: Pick<OrderRecord, 'amount' | 'packAmount' | 'pricingSnapshot'>) {
+export function orderBill(order: Pick<OrderRecord, 'amount' | 'packAmount' | 'pricingSnapshot' | 'fulfillmentType'>) {
   let snapshot: Record<string, unknown> = {}
   try {
     const parsed: unknown = JSON.parse(order.pricingSnapshot || '{}')
@@ -76,7 +95,8 @@ export function orderBill(order: Pick<OrderRecord, 'amount' | 'packAmount' | 'pr
   }
   const amount = monetary(snapshot.amount) ?? monetary(order.amount) ?? 0
   const packFee = monetary(snapshot.packFee) ?? monetary(order.packAmount) ?? 0
-  const deliveryFee = monetary(snapshot.deliveryFee) ?? 6
+  const noDelivery = order.fulfillmentType === 'PICKUP' || order.fulfillmentType === 'DINE_IN'
+  const deliveryFee = monetary(snapshot.deliveryFee) ?? (noDelivery ? 0 : 6)
   const goodsAmount = monetary(snapshot.goodsAmount) ?? amount - packFee - deliveryFee
   return { goodsAmount, packFee, deliveryFee, amount }
 }

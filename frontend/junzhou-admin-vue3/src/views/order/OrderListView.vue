@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { workspace } from '@/stores/workspace'
+import { useAppStore } from '@/stores'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElButton, ElCheckbox, ElDatePicker, ElDialog, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTable, ElTableColumn, ElTag } from 'element-plus'
@@ -9,11 +10,12 @@ import DataState from '@/components/DataState.vue'
 import FormFeedback from '@/components/FormFeedback.vue'
 import { orderApi as api } from '@/api'
 import type { OrderAction, OrderId, OrderRecord, OrderStatistics } from '@/api/order'
-import { actionLabels, cancellationReasons, permittedOrderActions, orderBill, orderPaymentBreakdown, orderMoney, orderReason, orderRefundLabel, orderStatusLabel, orderTabs, rejectionReasons, refundReasons, shouldOpenNextOrder } from '@/utils/order'
+import { actionLabels, cancellationReasons, canRetryMockRefund, needsRefundReview, permittedOrderActions, orderBill, orderPaymentBreakdown, orderMoney, orderReason, orderRefundLabel, orderStatusLabel, orderTabs, rejectionReasons, refundReasons, shouldOpenNextOrder } from '@/utils/order'
 import { errorMessage } from '@/utils/error-message'
 import { createOrderList } from './list-state'
 
 const visibleOrderActions = (row: OrderRecord) => permittedOrderActions(row, workspace.can)
+const app = useAppStore()
 const list = createOrderList(api)
 const { state } = list
 const route = useRoute(); const router = useRouter()
@@ -47,6 +49,39 @@ async function loadStatistics() {
   } catch (error) { if (alive && serial === statisticsSerial) statisticsError.value = errorMessage(error, '订单数量读取失败') }
 }
 async function refresh() { await Promise.all([list.load(), loadStatistics()]) }
+async function recheckRefund(row: OrderRecord) {
+  if (busy.value || !canRetryMockRefund(row, workspace.can)) return
+  const revision = workspace.revision.value
+  const serial = detailSerial
+  busy.value = true
+  actionError.value = ''
+  try {
+    try {
+      await ElMessageBox.confirm(
+        `将按订单 ${row.number} 的原退款单号核验模拟退款。如尚未提交，系统会重试。此操作不涉及真实资金。`,
+        '核验模拟退款',
+        { confirmButtonText: '确认核验', cancelButtonText: '取消' },
+      )
+    } catch { return }
+    if (!alive || revision !== workspace.revision.value || serial !== detailSerial || !canRetryMockRefund(row, workspace.can)) return
+    const { data } = await api.retryRefund(row.id)
+    if (String(data.code) !== '1') throw new Error(data.msg || '核验失败，请稍后重试')
+    if (!alive || revision !== workspace.revision.value || serial !== detailSerial) return
+    await refresh()
+    if (!alive || revision !== workspace.revision.value || serial !== detailSerial) return
+    busy.value = false
+    await openDetail(row.id)
+    if (alive && detail.value && detailSerial === serial + 1) {
+      if (detail.value.refundStatus === 'SUCCESS') ElMessage.success('模拟退款已确认成功')
+      else ElMessage.info('已核验，退款尚未确认成功')
+    }
+  } catch (error) {
+    if (!alive || serial !== detailSerial) return
+    actionError.value = errorMessage(error, '核验失败，请刷新订单后重试')
+    await nextTick()
+    actionFeedback.value?.focus()
+  } finally { busy.value = false }
+}
 async function changeTab(status: number) {
   if (busy.value || state.status === status) return
   await Promise.all([list.setStatus(status), loadStatistics()])
@@ -175,7 +210,7 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
     >
       <form
         class="management-filter order-filter"
-        @submit.prevent="list.load"
+        @submit.prevent="list.search"
       >
         <div class="management-filter-field">
           <label for="order-fulfillment-type">履约方式</label>
@@ -213,6 +248,30 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
             /><ElOption
               label="待取餐"
               value="READY"
+            />
+          </ElSelect>
+        </div>
+        <div class="management-filter-field">
+          <label for="order-refund-filter">退款状态</label>
+          <ElSelect
+            id="order-refund-filter"
+            v-model="state.refundFilter"
+            placeholder="全部状态"
+            clearable
+            :disabled="busy"
+            @change="list.search"
+          >
+            <ElOption
+              label="异常或待核验"
+              value="ATTENTION"
+            />
+            <ElOption
+              label="退款处理中"
+              value="PENDING"
+            />
+            <ElOption
+              label="退款成功"
+              value="SUCCESS"
             />
           </ElSelect>
         </div>
@@ -259,7 +318,6 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
           native-type="submit"
           :loading="state.loading"
           :disabled="busy"
-          @click="state.isSearch = true"
         >
           查询
         </ElButton>
@@ -324,7 +382,10 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
               <ElTag :type="Number(row.status) === 6 ? 'danger' : Number(row.status) === 5 ? 'success' : 'warning'">
                 {{ orderStatusLabel(row.status,row) }}
               </ElTag>
-              <div v-if="orderRefundLabel(row)">
+              <div
+                v-if="orderRefundLabel(row)"
+                :class="{ 'refund-attention': needsRefundReview(row) }"
+              >
                 {{ orderRefundLabel(row) }}
               </div>
             </template>
@@ -335,18 +396,30 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
             label="用户名"
             min-width="100"
             show-overflow-tooltip
-          />
+          >
+            <template #default="{ row }">
+              {{ row.contactName || row.consignee || row.userName || '—' }}
+            </template>
+          </ElTableColumn>
           <ElTableColumn
             v-if="[0, 5, 6].includes(state.status)"
             prop="phone"
             label="手机号"
             min-width="140"
-          />
+          >
+            <template #default="{ row }">
+              {{ row.contactPhone || row.phone || '—' }}
+            </template>
+          </ElTableColumn>
           <ElTableColumn
             prop="address"
             label="地址"
             min-width="220"
-          />
+          >
+            <template #default="{ row }">
+              {{ row.address || '—' }}
+            </template>
+          </ElTableColumn>
           <ElTableColumn
             v-if="[0, 6].includes(state.status)"
             prop="orderTime"
@@ -407,7 +480,8 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
           <!-- @vue-generic {OrderRecord} -->
           <ElTableColumn
             label="操作"
-            width="210"
+            :fixed="app.isMobile ? undefined : 'right'"
+            :width="state.status === 6 ? 90 : 190"
           >
             <template #default="{ row }">
               <div class="management-row-actions">
@@ -439,7 +513,7 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
       <DataState
         v-else
         :title="state.isSearch ? '未找到匹配的订单' : '暂无订单'"
-        :description="state.isSearch ? '请调整订单号、手机号或下单时间后重试。' : '新订单会显示在这里，可切换状态查看其他订单。'"
+        :description="state.isSearch ? '请调整筛选条件后重试。' : '新订单会显示在这里，可切换状态查看其他订单。'"
       >
         <ElButton
           v-if="state.isSearch"
@@ -495,7 +569,26 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
         <dl class="order-detail-grid">
           <dt>下单时间</dt><dd>{{ detail.orderTime || '—' }}</dd>
           <template v-if="orderRefundLabel(detail)">
-            <dt>退款状态</dt><dd>{{ orderRefundLabel(detail) }}</dd>
+            <dt>退款状态</dt>
+            <dd>
+              <strong :class="{ 'refund-attention': needsRefundReview(detail) }">{{ orderRefundLabel(detail) }}</strong>
+              <ElButton
+                v-if="canRetryMockRefund(detail, workspace.can)"
+                link
+                type="primary"
+                class="refund-recheck"
+                :disabled="busy"
+                @click="recheckRefund(detail)"
+              >
+                核验模拟退款
+              </ElButton>
+              <p
+                v-if="needsRefundReview(detail)"
+                class="refund-guidance"
+              >
+                {{ detail.paymentChannel === 'MOCK' ? '请由有退款权限的店员核验原模拟退款记录。' : '请核对原退款记录和渠道账单，确认到账前请勿重复退款。' }}
+              </p>
+            </dd>
           </template>
           <dt>履约方式</dt><dd>{{ detail.fulfillmentType === 'PICKUP' ? '到店自取' : detail.fulfillmentType === 'DINE_IN' ? '堂食' : '外卖' }}</dd>
           <template v-if="detail.fulfillmentType === 'PICKUP'">
@@ -523,7 +616,7 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
         >
           <ElTableColumn
             label="菜品"
-            min-width="180"
+            min-width="110"
           >
             <template #default="{ row }">
               {{ row.name }}<small v-if="row.dishFlavor">（{{ row.dishFlavor }}）</small>
@@ -532,12 +625,12 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
           <ElTableColumn
             prop="number"
             label="数量"
-            width="70"
+            width="60"
             align="right"
           />
           <ElTableColumn
             label="金额"
-            width="110"
+            width="96"
             align="right"
           >
             <template #default="{ row }">
@@ -686,6 +779,15 @@ onBeforeUnmount(() => { alive = false; detailSerial++; statisticsSerial++; list.
 .order-tabs button[aria-pressed="true"] { background: var(--jz-brand-primary); border-color: var(--jz-brand-primary); color: var(--jz-surface); }
 .order-tab-count { padding: 0 var(--jz-space-1); border-radius: var(--jz-radius-control); background: var(--jz-page-background); color: var(--jz-brand-primary); font-variant-numeric: tabular-nums; }
 .order-statistics-error { padding-bottom: var(--jz-space-3); color: var(--jz-danger); font-size: var(--jz-font-control); }
+.refund-attention { color: var(--jz-danger); font-weight: 600; }
+.refund-recheck { margin-left: var(--jz-space-3); }
+.refund-guidance { margin: var(--jz-space-1) 0 0; color: var(--jz-text-secondary); font-size: var(--jz-font-meta); }
+.management-panel { container-type: inline-size; }
+@container (min-width: 760px) {
+  .order-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(320px, 1.4fr) auto; }
+  .order-filter .management-filter-field { width: 100%; min-width: 0; }
+  .order-filter .management-filter-field:nth-child(4) { grid-column: 1; }
+}
 .order-date-filter { width: min(360px, 100%); }
 .order-date-filter :deep(.el-date-editor) { width: 100%; min-width: 0; }
 .order-detail-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--jz-space-3); padding-bottom: var(--jz-space-4); border-bottom: 1px solid var(--jz-border); overflow-wrap: anywhere; }

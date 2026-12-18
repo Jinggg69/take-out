@@ -16,6 +16,15 @@ test('order API preserves paths, verbs and exact mutation bodies', async () => {
     ['put', '/order/confirm', { id: 7 }], ['put', '/order/rejection', { id: 7, rejectionReason: '已打烊' }], ['put', '/order/cancel', { id: 8, cancelReason: '客户电话取消' }], ['put', '/order/delivery/9', undefined], ['put', '/order/complete/9', undefined], ['put', '/order/pickup/verify/10', { pickupNumber: '12' }],
   ])
 })
+test('a refund recheck posts the original order ID without creating a new refund', async () => {
+  const calls: unknown[] = []
+  const api = createOrderApi(axios.create({ adapter: async config => {
+    calls.push([config.method, config.url, config.data])
+    return { data: { code: 1 }, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config }
+  } }))
+  await api.retryRefund('9007199254740993')
+  assert.deepEqual(calls, [['post', '/order/9007199254740993/refund/retry', undefined]])
+})
 test('order query uses full-day bounds and omits all-status and empty fields', () => {
   assert.deepEqual(buildOrderQuery({ page: 2, pageSize: 20, number: '', phone: '', dates: [], status: 0 }), { page: 2, pageSize: 20, number: undefined, phone: undefined, beginTime: undefined, endTime: undefined, status: undefined })
   assert.deepEqual(buildOrderQuery({ page: 1, pageSize: 10, number: '001', phone: '138', dates: ['2026-10-01', '2026-10-23'], status: 2 }), { page: 1, pageSize: 10, number: '001', phone: '138', beginTime: '2026-10-01 00:00:00', endTime: '2026-10-23 23:59:59', status: 2 })

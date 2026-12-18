@@ -38,6 +38,18 @@
             <if test="status != null">and status = #{status}</if>
             <if test="userId != null">and user_id = #{userId}</if>
             <if test="refundOnly != null and refundOnly">and (pay_status in (2,3,4) or refund_status is not null)</if>
+            <!-- Legacy pay_status=2 alone does not establish a confirmed refund. -->
+            <choose>
+                <when test="refundFilter == 'ATTENTION'">
+                    and (refund_status in ('VERIFYING','CLOSED','ABNORMAL')
+                         or (refund_status is null and pay_status in (2,4)))
+                </when>
+                <when test="refundFilter == 'PENDING'">
+                    and (refund_status in ('REQUESTED','PROCESSING')
+                         or (refund_status is null and pay_status=3))
+                </when>
+                <when test="refundFilter == 'SUCCESS'">and refund_status='SUCCESS'</when>
+            </choose>
             <if test="beginTime != null">and order_time &gt;= #{beginTime}</if>
             <if test="endTime != null">and order_time &lt;= #{endTime}</if>
         </where>

@@ -380,6 +380,10 @@ public class OrderServiceImpl implements OrderService {
                 && ordersPageQueryDTO.getBeginTime().isAfter(ordersPageQueryDTO.getEndTime()))) {
             throw new OrderBusinessException("订单查询参数错误");
         }
+        if (ordersPageQueryDTO.getRefundFilter() != null
+                && !List.of("ATTENTION", "PENDING", "SUCCESS").contains(ordersPageQueryDTO.getRefundFilter())) {
+            throw new OrderBusinessException("退款筛选条件错误");
+        }
         if (ordersPageQueryDTO.getFulfillmentType()!=null) com.junzhou.payment.Fulfillment.type(ordersPageQueryDTO.getFulfillmentType());
         if (ordersPageQueryDTO.getFulfillmentStatus()!=null && !java.util.Arrays.asList("AWAITING_PAYMENT","AWAITING_ACCEPTANCE","PREPARING","READY","OUT_FOR_DELIVERY","COMPLETED","CANCELLED").contains(ordersPageQueryDTO.getFulfillmentStatus()))
             throw new OrderBusinessException("履约状态错误");

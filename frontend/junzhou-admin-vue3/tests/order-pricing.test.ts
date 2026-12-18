@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { orderBill } from '../src/utils/order.ts'
 
+test('pickup and dine-in bills never invent a delivery charge if the snapshot is missing', () => {
+  for (const fulfillmentType of ['PICKUP', 'DINE_IN']) {
+    assert.deepEqual(orderBill({ amount: 38, fulfillmentType }), {
+      goodsAmount: 38, packFee: 0, deliveryFee: 0, amount: 38,
+    })
+  }
+})
+
 test('order bill uses the immutable pricing snapshot rather than legacy packing count and fixed delivery', () => {
   assert.deepEqual(orderBill({ amount: 57, packAmount: 3, pricingSnapshot: JSON.stringify({ goodsAmount: 45, packFee: 6, deliveryFee: 0, amount: 51 }) }), { goodsAmount: 45, packFee: 6, deliveryFee: 0, amount: 51 })
 })

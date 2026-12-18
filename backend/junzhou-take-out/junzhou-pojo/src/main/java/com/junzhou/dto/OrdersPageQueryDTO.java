@@ -27,6 +27,7 @@ public class OrdersPageQueryDTO implements Serializable {
 
     private Long userId;
     private Boolean refundOnly;
+    private String refundFilter;
     private String fulfillmentType;
     private String fulfillmentStatus;
 

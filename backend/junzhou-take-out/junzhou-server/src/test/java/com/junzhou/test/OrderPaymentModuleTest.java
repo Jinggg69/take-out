@@ -1223,6 +1223,35 @@ class OrderPaymentModuleTest {
     }
 
     @Test
+    void refundFiltersRespectStoreScopePaginationAndLegacyStates() throws Exception {
+        addOrder(11, 42, 6, 4);
+        addOrder(12, 42, 5, 2);
+        addOrder(13, 42, 5, 3);
+        addOrder(14, 42, 5, 2);
+        addOrder(15, 42, 6, 4);
+        addOrder(16, 42, 6, 4);
+        jdbc.update("update orders set refund_status='ABNORMAL' where id=11");
+        jdbc.update("update orders set refund_status='SUCCESS' where id=12");
+        jdbc.update("update orders set refund_status='CLOSED', store_id=2 where id=15");
+        jdbc.update("update orders set refund_status='CLOSED' where id=16");
+        mvc.perform(get("/admin/order/conditionSearch").header("token",adminToken())
+                        .param("page","2").param("pageSize","2").param("refundFilter","ATTENTION"))
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.records[0].id").value(11));
+        mvc.perform(get("/admin/order/conditionSearch").header("token",adminToken())
+                        .param("page","1").param("pageSize","10").param("refundFilter","PENDING"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].id").value(13));
+        mvc.perform(get("/admin/order/conditionSearch").header("token",adminToken())
+                        .param("page","1").param("pageSize","10").param("refundFilter","SUCCESS"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].id").value(12));
+        mvc.perform(get("/admin/order/conditionSearch").header("token",adminToken())
+                        .param("page","1").param("pageSize","10").param("refundFilter","UNSUPPORTED"))
+                .andExpect(jsonPath("$.code").value(0));
+    }
+
+    @Test
     void adminSearchCombinesFiltersAndIncludesDishes() throws Exception {
         addOrder(11, 84, 2, 1);
         jdbc.update("update orders set phone='13800000000', order_time='2026-10-15 12:00:00' where id=11");

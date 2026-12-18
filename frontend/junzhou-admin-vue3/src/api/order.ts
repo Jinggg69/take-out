@@ -4,6 +4,7 @@ import type { ApiResult } from './types.ts'
 export type OrderId = string | number
 export type OrderAction = 'accept' | 'reject' | 'cancel' | 'refund' | 'delivery' | 'complete' | 'ready' | 'verify' | 'dineComplete'
 export type RefundStatus = 'REQUESTED' | 'PROCESSING' | 'VERIFYING' | 'SUCCESS' | 'CLOSED' | 'ABNORMAL'
+export type RefundFilter = 'ATTENTION' | 'PENDING' | 'SUCCESS'
 export interface OrderItem { id?: OrderId; name: string; number: number; amount: number | string; dishFlavor?: string }
 export interface OrderMembership {
   memberId?: string; joined?: boolean; discountAmount?: number | string; couponDiscount?: number | string
@@ -22,7 +23,7 @@ export interface OrderRecord {
   externalPayAmount?: number | string | null; membership?: OrderMembership | null; paymentChannel?: string
   payStatus?: number | string; refundStatus?: RefundStatus | string | null
 }
-export interface OrderQuery { page: number; pageSize: number; number?: string; phone?: string; beginTime?: string; endTime?: string; status?: number; fulfillmentType?: string; fulfillmentStatus?: string }
+export interface OrderQuery { page: number; pageSize: number; number?: string; phone?: string; beginTime?: string; endTime?: string; status?: number; fulfillmentType?: string; fulfillmentStatus?: string; refundFilter?: RefundFilter }
 export interface OrderPage { records: OrderRecord[]; total: number | string }
 export interface OrderStatistics { toBeConfirmed: number; confirmed: number; deliveryInProgress: number }
 export function createOrderApi(client: AxiosInstance) {
@@ -54,6 +55,7 @@ export function createOrderApi(client: AxiosInstance) {
     reject: (data: { id: OrderId; rejectionReason: string }) => write('/order/rejection', { ...data }),
     cancel: (data: { id: OrderId; cancelReason: string }) => write('/order/cancel', { ...data }),
     refund: (id: OrderId, reason: string) => write(`/order/${encodeURIComponent(id)}/refund`, { reason }, 'post'),
+    retryRefund: (id: OrderId) => write(`/order/${encodeURIComponent(id)}/refund/retry`, undefined, 'post'),
     delivery: (id: OrderId) => write(`/order/delivery/${encodeURIComponent(id)}`),
     dineComplete: (id: OrderId) => write(`/order/dine/complete/${encodeURIComponent(id)}`),
     ready: (id: OrderId) => write(`/order/pickup/ready/${encodeURIComponent(id)}`),
