@@ -41,8 +41,7 @@ CREATE TABLE `category` (
   `update_time` datetime DEFAULT NULL COMMENT '更新时间',
   `create_user` bigint DEFAULT NULL COMMENT '创建人',
   `update_user` bigint DEFAULT NULL COMMENT '修改人',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `idx_category_name` (`name`)
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb3 COLLATE=utf8_bin COMMENT='菜品及套餐分类';
 
 INSERT INTO `category` VALUES (11,1,'酒水饮料',10,1,'2022-06-09 22:09:18','2022-06-09 22:09:18',1,1);
@@ -69,8 +68,7 @@ CREATE TABLE `dish` (
   `update_time` datetime DEFAULT NULL COMMENT '更新时间',
   `create_user` bigint DEFAULT NULL COMMENT '创建人',
   `update_user` bigint DEFAULT NULL COMMENT '修改人',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `idx_dish_name` (`name`)
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=70 DEFAULT CHARSET=utf8mb3 COLLATE=utf8_bin COMMENT='菜品';
 
 INSERT INTO `dish` VALUES (46,'王老吉',11,6.00,'https://sky-itcast.oss-cn-beijing.aliyuncs.com/41bfcacf-7ad4-4927-8b26-df366553a94c.png','',1,'2022-06-09 22:40:47','2022-06-09 22:40:47',1,1);
@@ -246,8 +244,7 @@ CREATE TABLE `setmeal` (
   `update_time` datetime DEFAULT NULL COMMENT '更新时间',
   `create_user` bigint DEFAULT NULL COMMENT '创建人',
   `update_user` bigint DEFAULT NULL COMMENT '修改人',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `idx_setmeal_name` (`name`)
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=32 DEFAULT CHARSET=utf8mb3 COLLATE=utf8_bin COMMENT='套餐';
 
 DROP TABLE IF EXISTS `setmeal_dish`;
@@ -458,6 +455,11 @@ END$$
 CALL _junzhou_explicit_ownership()$$
 DROP PROCEDURE _junzhou_explicit_ownership$$
 DELIMITER ;
+
+-- Catalog names are unique within a merchant, including across its stores.
+ALTER TABLE category ADD UNIQUE KEY idx_category_name(tenant_id,name);
+ALTER TABLE dish ADD UNIQUE KEY idx_dish_name(tenant_id,name);
+ALTER TABLE setmeal ADD UNIQUE KEY idx_setmeal_name(tenant_id,name);
 
 -- Stage 3.1. Stop writers and back up first; MySQL DDL is not atomic.
 -- No inferred employee grants. Existing tenant templates are never reseeded.

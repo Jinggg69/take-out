@@ -4,13 +4,15 @@ import com.junzhou.constant.MessageConstant;
 import com.junzhou.exception.BaseException;
 import com.junzhou.result.Result;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.http.HttpStatus;
 
 import java.sql.SQLIntegrityConstraintViolationException;
-import java.util.DuplicateFormatFlagsException;
+import java.util.Map;
 
 /**
  * 全局异常处理器，处理项目中抛出的业务异常
@@ -18,6 +20,33 @@ import java.util.DuplicateFormatFlagsException;
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+    private static final Map<String, String> CATALOG_NAMES = Map.of(
+            "idx_category_name", "分类名称已存在",
+            "idx_dish_name", "菜品名称已存在",
+            "idx_setmeal_name", "套餐名称已存在");
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<Result<String>> duplicateKey(DuplicateKeyException ex) {
+        String conflict = catalogConflict(ex.getMostSpecificCause());
+        if (conflict != null) return ResponseEntity.ok(Result.error(conflict));
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(dependencyFailure(ex));
+    }
+
+    private String catalogConflict(Throwable cause) {
+        if (!(cause instanceof SQLIntegrityConstraintViolationException sql) || sql.getErrorCode() != 1062) {
+            return null;
+        }
+        // Match only the constraint suffix. The duplicate value includes the tenant ID.
+        String message = sql.getMessage();
+        if (message == null) return null;
+        for (var index : CATALOG_NAMES.entrySet()) {
+            if (message.endsWith("." + index.getKey() + "'") || message.endsWith("'" + index.getKey() + "'")) {
+                return index.getValue();
+            }
+        }
+        return null;
+    }
+
     @ExceptionHandler(com.junzhou.ratelimit.RateLimitExceededException.class)
     public org.springframework.http.ResponseEntity<Result<String>> rateLimit(com.junzhou.ratelimit.RateLimitExceededException ex) {
         long ms = ex.getRetryAfterMillis();
@@ -73,6 +102,8 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler
     public Result exceptionHandler(SQLIntegrityConstraintViolationException ex) {
+        String conflict = catalogConflict(ex);
+        if (conflict != null) return Result.error(conflict);
         log.error("SQL约束异常", ex);
         //Duplicate entry 'zhangsan' for key 'employee.idx_username'
         String message = ex.getMessage();

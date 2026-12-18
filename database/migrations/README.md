@@ -4,6 +4,16 @@
 
 `junzhou.sql` 是全新开发库的初始化脚本，包含删除重建表的语句。已有数据库升级使用本目录增量脚本。
 
+## 20261218_01_catalog_names.sql 商户内菜单名称唯一
+
+在租户归属迁移完成后执行。备份、暂停菜单写入并选中业务库，运行 `SOURCE database/migrations/20261218_01_catalog_names.sql;`。新建库已包含此变更。
+
+分类、菜品、套餐分别按 `(tenant_id, name)` 唯一。同一商户的多家店共用目录，不同商户可使用同名商品。员工登录名仍全局唯一。脚本先核对三张表的索引，再逐表原子替换，允许中断后重跑。自定义索引与预期不符时先核查，避免误删约束。
+
+迁移后核对行数和三个 `idx_*_name` 索引的列顺序。回退应用时可保留新索引。若要恢复全局唯一约束，先逐表用 `GROUP BY name HAVING COUNT(*) > 1` 盘点跨商户重名，保留现有业务数据。
+
+本地验证使用 MySQL 8.4 客户端，设置 `CATALOG_MYSQL_PORT`、`CATALOG_MYSQL_USER` 和 `CATALOG_MYSQL_PASSWORD` 后运行 `python scripts/test-catalog-names.py`。脚本只连接 127.0.0.1，创建并清理随机测试库。
+
 ## 20261112_01_merchant_discovery.sql：小程序公开商家目录
 
 依赖 `20261109_02_store_fulfillment.sql`。在维护窗口备份并核对选定业务库后，先执行此迁移再发布对应后端；本轮交付未对真实业务库执行迁移。初始化库同样需要执行本脚本。

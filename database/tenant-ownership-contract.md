@@ -10,7 +10,7 @@
 | store | 属于一个 tenant；门店 ID 必须解析为有效且属于该租户的门店 | store.tenant_id 有外键；员工允许门店范围尚未实现 |
 | employee | 一个员工属于一个 tenant；登录身份与平台运维身份分离 | employee.tenant_id 草稿默认 1；用户名现为全局唯一，不能仅凭客户端 tenant 选择员工 |
 | admin_session | 从 employee 继承租户；会话有效性、员工状态、允许门店须在服务端校验 | 当前会话仅存 employee_id/过期时间；2.3 建立可信上下文，3 增加任职关系和权限 |
-| category、dish、setmeal | 租户目录；管理端按员工租户授权；用户端由已验证门店导出租户后读取，门店可售关系在阶段 4 实现 | 三表 tenant_id 草稿默认 1；分类名和商品名当前全局唯一，不在本任务改变 |
+| category、dish、setmeal | 商户共用目录，管理端按员工租户授权，用户端根据已验证门店读取 | 显式提供 tenant_id，三张表分别按 (tenant_id, name) 唯一，允许跨商户重名 |
 | dish_flavor | 通过 dish_id 对应的已授权 dish 继承租户 | 口味增删查都约束父菜品，不直接信任传入 dish_id |
 | setmeal_dish | 通过已授权 setmeal 继承租户；关联 dish 也必须存在且属于同一租户 | 两端须在创建、更新、读取和删除时验证；现有字段可空，历史异常须在迁移或开放前调查，不能静默修复 |
 | orders | 同时属于 tenant、store 和下单 user；store.tenant_id 必须等于订单 tenant_id | 订单/购物车字段在迁移草稿中默认 1；管理端按允许门店访问，用户端按本人及有效门店访问 |
