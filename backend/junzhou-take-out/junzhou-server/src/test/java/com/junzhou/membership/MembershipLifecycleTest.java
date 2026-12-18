@@ -32,6 +32,66 @@ class MembershipLifecycleTest {
  void run(Runnable f){tx.executeWithoutResult(st->f.run());}
  Map<String,Object> body(Object...a){Map<String,Object>b=new LinkedHashMap<>();for(int i=0;i<a.length;i+=2)b.put(a[i].toString(),a[i+1]);return b;}
  long join(){run(()->s.join(body("name","Alice","phone","13800000000")));return MembershipOperations.n(s.own(),"id");}
+
+ @Test void memberPagesUseBoundedQueriesAndPreserveWalletAndTags() {
+  for (int i = 1; i <= 100; i++) {
+   db.update("insert into member(tenant_id,store_id,member_no) values(1,1,?)", "M" + i);
+  }
+  long last = db.queryForObject("select max(id) from member", Long.class);
+  db.update("insert into member_level(id,tenant_id,name) values(7,1,'金卡')");
+  db.update("insert into member_wallet(tenant_id,member_id,environment,level_id,points,points_held,principal,principal_held,gift,gift_held,total_spent,order_count) "
+          + "values(1,?,'MOCK',7,108,8,520,120,110,10,1234,8),(1,?,'WECHAT',null,999,0,0,0,0,0,0,0)", last, last);
+  db.update("insert into member_tag(id,tenant_id,name) values(3,1,'常客'),(4,1,'到店')");
+  db.update("insert into member_tag_relation values(1,?,4),(1,?,3)", last, last);
+  adminScope();
+  db.execute("set query_statistics true");
+  for (int size : List.of(20, 1, 100)) {
+   int before = selectCount();
+   Map<String,Object> page = s.pageMembers(Map.of("pageSize", Integer.toString(size)));
+   assertEquals(100L, page.get("total"));
+   List<?> records = (List<?>) page.get("records");
+   assertEquals(size, records.size());
+   Map<?,?> member = (Map<?,?>) records.getFirst();
+   assertEquals(Long.toString(last), member.get("id"));
+   assertEquals("7", member.get("levelId"));
+   assertEquals("金卡", member.get("levelName"));
+   assertEquals("one", member.get("storeName"));
+   assertEquals(List.of("3", "4"), member.get("tagIds"));
+   assertEquals(List.of("常客", "到店"), member.get("tagNames"));
+   assertEquals(100L, member.get("points"));
+   assertEquals(new BigDecimal("4.00"), member.get("principalBalance"));
+   assertEquals(new BigDecimal("1.00"), member.get("giftBalance"));
+   assertEquals(new BigDecimal("5.00"), member.get("balance"));
+   assertEquals(new BigDecimal("12.34"), member.get("totalSpent"));
+   assertEquals(8L, member.get("orderCount"));
+   if (size > 1) {
+    Map<?,?> next = (Map<?,?>) records.get(1);
+    assertEquals(List.of(), next.get("tagIds"));
+    assertEquals(0L, next.get("points"));
+    assertEquals("普通会员", next.get("levelName"));
+   }
+   assertEquals(3, selectCount() - before, "query count for " + size + " members");
+  }
+  int before = selectCount();
+  assertEquals(List.of(), s.pageMembers(Map.of("page","6")).get("records"));
+  assertTrue(selectCount() - before <= 2);
+  assertEquals(1L, s.pageMembers(Map.of("tagId","4","levelId","7")).get("total"));
+ }
+
+ private int selectCount() {
+  return db.queryForObject("select coalesce(sum(execution_count),0) from information_schema.query_statistics "
+          + "where lower(trim(sql_statement)) like 'select %' and lower(sql_statement) not like '%query_statistics%'", Integer.class);
+ }
+
+ @Test void settingsReadOneConsistentRuleSnapshot() {
+  db.update("insert into member_rule(tenant_id,allow_coupon_with_points,allow_coupon_with_level) values(1,0,1)");
+  db.execute("set query_statistics true");
+  Map<String,Object> settings = s.settings();
+  assertEquals(false, settings.get("allowCouponWithPoints"));
+  assertEquals(true, settings.get("allowCouponWithLevel"));
+  assertEquals(1, selectCount());
+ }
+
  long recharge(long amount,long gift){long plan=s.insert("insert into member_recharge_plan(tenant_id,name,amount,gift_amount) values(1,'test',?,?)",amount,gift);Map<String,Object>r=run(()->s.recharge(body("planId",plan,"requestId","r"+plan)));long id=Long.parseLong(r.get("id").toString());run(()->s.mockRecharge(id,body("outcome","SUCCESS")));return id;}
  Orders order(long id,MembershipCheckoutService.Quote q){Orders o=Orders.builder().id(id).tenantId(1L).storeId(1L).userId(1L).paymentChannel("MOCK").amount(q.getAmount()).build();run(()->c.reserve(o,q));return o;}
  @Test void rechargeReplayCheckoutCompleteRefundRestoresOriginalBatch(){long mid=join(),batch=recharge(10000,1000);long ledgerCount=db.queryForObject("select count(*) from member_asset_ledger",Long.class);run(()->s.mockRecharge(batch,body("outcome","SUCCESS")));assertEquals(ledgerCount,db.queryForObject("select count(*) from member_asset_ledger",Long.class));MembershipCheckoutService.Quote q=c.quote(new BigDecimal("105"),BigDecimal.ZERO,"PICKUP",null,0,true);assertEquals(new BigDecimal("0.00"),q.asMap().get("externalAmount"));Orders o=order(50,q);run(()->c.paid(o));run(()->c.paid(o));run(()->c.complete(o));run(()->c.complete(o));assertEquals(100,MembershipOperations.n(s.account(mid,"MOCK",false),"points"));run(()->c.refund(o));run(()->c.refund(o));Map<String,Object>w=s.account(mid,"MOCK",false);assertEquals(10000,MembershipOperations.n(w,"principal"));assertEquals(1000,MembershipOperations.n(w,"gift"));assertEquals(0,MembershipOperations.n(w,"points"));Map<String,Object>b=s.ownedRecharge(batch,false);assertEquals(10000,MembershipOperations.n(b,"principal_remaining"));assertEquals(1000,MembershipOperations.n(b,"gift_remaining"));assertEquals(0,MembershipOperations.n(s.member(mid,false),"total_spent"));run(()->s.refundRecharge(batch,body("requestId","refund","reason","test"),false));assertEquals(0,MembershipOperations.n(s.account(mid,"MOCK",false),"principal"));}
@@ -40,7 +100,35 @@ class MembershipLifecycleTest {
  @Test void competingQuotesCannotOverspendAndDisabledStillRefunds(){long mid=join();recharge(1000,0);MembershipCheckoutService.Quote q1=c.quote(new BigDecimal("10"),BigDecimal.ZERO,"PICKUP",null,0,true),q2=c.quote(new BigDecimal("10"),BigDecimal.ZERO,"PICKUP",null,0,true);Orders o=order(70,q1);assertThrows(com.junzhou.exception.OrderBusinessException.class,()->order(71,q2));run(()->c.paid(o));db.update("update member set status=0 where id=?",mid);assertThrows(com.junzhou.exception.OrderBusinessException.class,()->c.quote(new BigDecimal("10"),BigDecimal.ZERO,"PICKUP",null,0,true));run(()->c.refund(o));assertEquals(1000,MembershipOperations.n(s.account(mid,"MOCK",false),"principal"));}
  @Test void spentEarnedPointsBecomeDebtWithoutBlockingRefund(){long mid=join();recharge(2000,0);Orders o=order(80,c.quote(new BigDecimal("10"),BigDecimal.ZERO,"PICKUP",null,0,true));run(()->c.paid(o));run(()->c.complete(o));run(()->s.ledger(mid,"MOCK","POINTS",-10,"spent","exchange",1));run(()->c.refund(o));assertEquals(10,MembershipOperations.n(s.account(mid,"MOCK",false),"points_debt"));run(()->s.creditPoints(mid,"MOCK",6,"next",1));assertEquals(4,MembershipOperations.n(s.account(mid,"MOCK",false),"points_debt"));assertEquals(0,MembershipOperations.n(s.account(mid,"MOCK",false),"points"));}
 
- @Test void storeOnlyReaderSeesAssociatedProfilesWithoutTenantAssets(){long mid=join();recharge(1000,0);scope(1,2,2);long other=join();RequestScope.set(new RequestScope(10L,null,1L,1L,new HashSet<>(Arrays.asList(1L,2L))));org.springframework.mock.web.MockHttpServletRequest req=new org.springframework.mock.web.MockHttpServletRequest();org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(new org.springframework.web.context.request.ServletRequestAttributes(req));com.junzhou.security.RbacRequestContext.begin(req);Map<Long,Set<com.junzhou.security.PermissionAction>> actions=new HashMap<>();actions.put(1L,EnumSet.of(com.junzhou.security.PermissionAction.MEMBER_READ));actions.put(2L,EnumSet.of(com.junzhou.security.PermissionAction.DISH_READ));Map<Long,String> names=new HashMap<>();names.put(1L,"one");names.put(2L,"two");com.junzhou.security.RbacRequestContext.store(new com.junzhou.security.AuthorizationSnapshot(1L,10L,names,actions,Collections.emptySet()));Map<String,Object>page=s.pageMembers(Collections.emptyMap());assertEquals(1L,page.get("total"));Map<String,Object> row=((List<Map<String,Object>>)page.get("records")).get(0);assertFalse(row.containsKey("balance"));assertFalse(row.containsKey("points"));assertNotEquals("13800000000",row.get("phone"));assertThrows(SecurityException.class,()->s.detail(other));assertThrows(SecurityException.class,()->run(()->s.adjust(mid,body("amount",10,"reason","test","requestId","staff"),false)));}
+ @Test void storeOnlyReaderSeesAssociatedProfilesWithoutTenantAssets() {
+  long mid = join();
+  recharge(1000, 0);
+  scope(1, 2, 2);
+  long other = join();
+  RequestScope.set(new RequestScope(10L, null, 1L, 1L, Set.of(1L, 2L)));
+  var req = new org.springframework.mock.web.MockHttpServletRequest();
+  org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+          new org.springframework.web.context.request.ServletRequestAttributes(req));
+  com.junzhou.security.RbacRequestContext.begin(req);
+  Map<Long,Set<com.junzhou.security.PermissionAction>> actions = new HashMap<>();
+  actions.put(1L, EnumSet.of(com.junzhou.security.PermissionAction.MEMBER_READ));
+  actions.put(2L, EnumSet.of(com.junzhou.security.PermissionAction.DISH_READ));
+  com.junzhou.security.RbacRequestContext.store(new com.junzhou.security.AuthorizationSnapshot(
+          1L, 10L, Map.of(1L, "one", 2L, "two"), actions, Collections.emptySet()));
+  Map<String,Object> page = s.pageMembers(Map.of());
+  assertEquals(1L, page.get("total"));
+  Map<?,?> row = (Map<?,?>) ((List<?>) page.get("records")).getFirst();
+  assertEquals(Long.toString(mid), row.get("id"));
+  assertEquals("138****0000", row.get("phone"));
+  for (String field : List.of("balance", "points", "principalBalance", "giftBalance", "orderCount", "totalSpent")) {
+   assertFalse(row.containsKey(field), field);
+  }
+  Map<String,Object> detail = s.detail(mid);
+  assertEquals(row, detail.get("member"));
+  assertEquals(List.of(), detail.get("wallet"));
+  assertThrows(SecurityException.class, () -> s.detail(other));
+  assertThrows(SecurityException.class, () -> run(() -> s.adjust(mid, body("amount",10,"reason","test","requestId","staff"), false)));
+ }
  @Test void concurrentReserveSerializesAtAccountAndOnlyOneSpends()throws Exception {join();recharge(1000,0);MembershipCheckoutService.Quote a=c.quote(new BigDecimal("10"),BigDecimal.ZERO,"PICKUP",null,0,true),b=c.quote(new BigDecimal("10"),BigDecimal.ZERO,"PICKUP",null,0,true);ExecutorService pool=Executors.newFixedThreadPool(2);CountDownLatch start=new CountDownLatch(1);try{List<Future<Boolean>>results=new ArrayList<>();for(int i=0;i<2;i++){final int slot=i;results.add(pool.submit(()->{scope(1,1,1);start.await();try{order(100+slot,slot==0?a:b);return true;}catch(com.junzhou.exception.OrderBusinessException e){return false;}finally{RequestScope.clear();}}));}start.countDown();int success=0;for(Future<Boolean>r:results)if(r.get(10,TimeUnit.SECONDS))success++;assertEquals(1,success);assertEquals(1000L,db.queryForObject("select principal_held from member_wallet",Long.class));}finally{pool.shutdownNow();}}
  @Test void nonmemberAndFeeOnlyQuotesDoNotCreateMembership(){MembershipCheckoutService.Quote q=c.quote(new BigDecimal("10"),new BigDecimal("2"),"PICKUP",null,0,false);assertEquals(new BigDecimal("12.00"),q.getAmount());assertEquals(new BigDecimal("12.00"),q.asMap().get("externalAmount"));Orders o=Orders.builder().id(99L).tenantId(1L).storeId(1L).userId(1L).paymentChannel("MOCK").build();run(()->c.reserve(o,q));assertNull(s.own());assertEquals(0L,db.queryForObject("select count(*) from member_order_asset",Long.class));}
 

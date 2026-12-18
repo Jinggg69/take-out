@@ -68,14 +68,26 @@ public class MembershipServiceImpl implements MembershipOperations {
  /** 把数据库列名转换为接口字段名。 */
  @Override
  public Map<String,Object> camel(Map<String,Object> r){Map<String,Object> out=new LinkedHashMap<>();r.forEach((k,v)->{StringBuilder b=new StringBuilder();boolean up=false;for(char c:k.toLowerCase(Locale.ROOT).toCharArray()){if(c=='_'){up=true;continue;}b.append(up?Character.toUpperCase(c):c);up=false;}String key=b.toString();if((key.equals("id")||key.endsWith("Id"))&&v!=null)v=v.toString();if(v instanceof Timestamp)v=((Timestamp)v).toLocalDateTime().toString();out.put(key,v);});return out;}
- /** 组装会员展示字段并按权限控制资产信息。 */
- Map<String,Object> displayMember(Map<String,Object> m,boolean assets){Map<String,Object> o=camel(m);long id=n(m,"id");Map<String,Object> envAccount=account(id,env(),false);Object effectiveLevel=envAccount.get("level_id")!=null?envAccount.get("level_id"):m.get("level_id");o.put("levelId",effectiveLevel==null?null:effectiveLevel.toString());Map<String,Object> l=one("select name from member_level where tenant_id=? and id=?",tenant(),effectiveLevel);o.put("levelName",l==null?"普通会员":s(l,"name"));Map<String,Object> st=one("select name from store where tenant_id=? and id=?",tenant(),m.get("store_id"));o.put("storeName",st==null?"":s(st,"name"));List<Map<String,Object>> tags=rows("select t.id,t.name from member_tag t join member_tag_relation r on r.tenant_id=t.tenant_id and r.tag_id=t.id where r.tenant_id=? and r.member_id=?",tenant(),id);List<String> ids=new ArrayList<>(),names=new ArrayList<>();tags.forEach(t->{ids.add(s(t,"id"));names.add(s(t,"name"));});o.put("tagIds",ids);o.put("tagNames",names);if(assets){Map<String,Object>w=account(id,env(),false);o.put("points",n(w,"points")-n(w,"points_held"));o.put("principalBalance",yuan(n(w,"principal")-n(w,"principal_held")));o.put("giftBalance",yuan(n(w,"gift")-n(w,"gift_held")));o.put("balance",yuan(n(w,"principal")+n(w,"gift")-n(w,"principal_held")-n(w,"gift_held")));o.put("totalSpent",yuan(n(w,"total_spent")));o.put("orderCount",n(w,"order_count"));}else{o.remove("totalSpent");o.remove("orderCount");String p=s(m,"phone");o.put("phone",p.length()>6?p.substring(0,3)+"****"+p.substring(p.length()-4):"***");}return o;}
- /** 读取当前用户的会员资料和权益配置。 */
- @Override
- public Map<String,Object> profile(){RequestScope.requireUserId();Map<String,Object> out=new LinkedHashMap<>(),m=own();out.put("joined",m!=null);if(m!=null)out.put("member",displayMember(m,true));out.put("settings",settings());out.put("simulation","MOCK".equals(env()));return out;}
- /** 读取前端所需的会员积分抵扣和叠加规则。 */
- @Override
- public Map<String,Object> settings(){Map<String,Object> o=camel(rules());o.put("allowCouponWithPoints",n(rules(),"allow_coupon_with_points")==1);o.put("allowCouponWithLevel",n(rules(),"allow_coupon_with_level")==1);return o;}
+    @Override
+    public Map<String, Object> profile() {
+        long userId = RequestScope.requireUserId();
+        Map<String, Object> member = new MemberProfileQuery(this, true).forUser(userId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("joined", member != null);
+        if (member != null) out.put("member", member);
+        out.put("settings", settings());
+        out.put("simulation", "MOCK".equals(env()));
+        return out;
+    }
+
+    @Override
+    public Map<String, Object> settings() {
+        Map<String, Object> rule = rules();
+        Map<String, Object> out = camel(rule);
+        out.put("allowCouponWithPoints", n(rule, "allow_coupon_with_points") == 1);
+        out.put("allowCouponWithLevel", n(rule, "allow_coupon_with_level") == 1);
+        return out;
+    }
  /** 为当前用户开通会员。 */
  @Override
  @Transactional public Map<String,Object> join(Map<String,Object>b){RequestScope.requireUserId();if(own()==null)createMember(b,RequestScope.requireUserId());return profile();}
@@ -100,11 +112,47 @@ public class MembershipServiceImpl implements MembershipOperations {
  boolean wide(){AuthorizationSnapshot a=RbacRequestContext.current();return a!=null&&a.tenantWide(PermissionAction.MEMBER_READ);}
  /** 获取当前员工可读取会员资料的门店集合。 */
  Set<Long> readableStores(){AuthorizationSnapshot a=RbacRequestContext.current();Set<Long> ids=new TreeSet<>();if(a!=null)for(Long id:RequestScope.current().getAllowedStoreIds())if(a.permits(id,PermissionAction.MEMBER_READ))ids.add(id);return ids;}
- /** 校验当前员工能否访问指定会员。 */
- void visible(long id){if(wide())return;Set<Long> stores=readableStores();boolean visible=false;for(long st:stores)if(one("select member_id from member_store where tenant_id=? and member_id=? and store_id=?",tenant(),id,st)!=null)visible=true;if(!visible)throw new SecurityException("会员不在授权门店范围");}
- /** 按当前员工可访问范围分页查询会员。 */
- @Override
- public Map<String,Object> pageMembers(Map<String,String>q){admin(PermissionAction.MEMBER_READ,false);StringBuilder where=new StringBuilder(" from member m left join member_wallet mw on mw.tenant_id=m.tenant_id and mw.member_id=m.id and mw.environment=? where m.tenant_id=?");List<Object>a=new ArrayList<>();a.add(env());a.add(tenant());if(!wide()){Set<Long> stores=readableStores();if(stores.isEmpty())return page(Collections.emptyList(),q);where.append(" and exists(select 1 from member_store ms where ms.tenant_id=m.tenant_id and ms.member_id=m.id and ms.store_id in (").append(String.join(",",Collections.nCopies(stores.size(),"?"))).append("))");a.addAll(stores);}filter(where,a,q,"status","m.status");filter(where,a,q,"levelId","COALESCE(mw.level_id,m.level_id)");if(has(q,"tagId")){where.append(" and exists(select 1 from member_tag_relation tr where tr.tenant_id=m.tenant_id and tr.member_id=m.id and tr.tag_id=?)");a.add(q.get("tagId"));}if(has(q,"keyword")){where.append(" and (m.name like ? or m.phone like ? or m.member_no like ?)");for(int i=0;i<3;i++)a.add("%"+q.get("keyword")+"%");}dateFilters(where,a,q,"m.create_time");return queryPage("select m.*",where.toString()," order by m.id desc",a,q,m->displayMember(m,wide()));}
+    void visible(long id) {
+        if (wide()) return;
+        Set<Long> stores = readableStores();
+        if (!stores.isEmpty()) {
+            List<Object> args = new ArrayList<>(List.of(tenant(), id));
+            args.addAll(stores);
+            String placeholders = String.join(",", Collections.nCopies(stores.size(), "?"));
+            if (one("select 1 from member_store where tenant_id=? and member_id=? and store_id in ("
+                    + placeholders + ") limit 1", args.toArray()) != null) return;
+        }
+        throw new SecurityException("会员不在授权门店范围");
+    }
+
+    @Override
+    public Map<String, Object> pageMembers(Map<String, String> query) {
+        admin(PermissionAction.MEMBER_READ, false);
+        boolean allStores = wide();
+        StringBuilder where = new StringBuilder();
+        List<Object> args = new ArrayList<>();
+        if (!allStores) {
+            Set<Long> stores = readableStores();
+            if (stores.isEmpty()) return emptyPage();
+            where.append(" and exists(select 1 from member_store ms where ms.tenant_id=m.tenant_id")
+                    .append(" and ms.member_id=m.id and ms.store_id in (")
+                    .append(String.join(",", Collections.nCopies(stores.size(), "?"))).append("))");
+            args.addAll(stores);
+        }
+        filter(where, args, query, "status", "m.status");
+        filter(where, args, query, "levelId", "coalesce(mw.level_id,m.level_id)");
+        if (has(query, "tagId")) {
+            where.append(" and exists(select 1 from member_tag_relation tr where tr.tenant_id=m.tenant_id")
+                    .append(" and tr.member_id=m.id and tr.tag_id=?)");
+            args.add(query.get("tagId"));
+        }
+        if (has(query, "keyword")) {
+            where.append(" and (m.name like ? or m.phone like ? or m.member_no like ?)");
+            args.addAll(Collections.nCopies(3, "%" + query.get("keyword") + "%"));
+        }
+        dateFilters(where, args, query, "m.create_time");
+        return new MemberProfileQuery(this, allStores).page(where.toString(), args, query);
+    }
  /** 判断查询参数是否提供了非空值。 */
  boolean has(Map<String,String>q,String k){return q.containsKey(k)&&!q.get(k).isEmpty();}
  /** 将有值的筛选条件追加到参数化查询。 */
@@ -116,11 +164,24 @@ public class MembershipServiceImpl implements MembershipOperations {
  /** 执行计数和分页查询并映射返回记录。 */
  @Override
  public Map<String,Object> queryPage(String select,String where,String sort,List<Object>a,Map<String,String>q,java.util.function.Function<Map<String,Object>,Map<String,Object>> map){long total=scalar("select count(*)"+where,a.toArray());int p=Math.max(1,Integer.parseInt(q.getOrDefault("page","1"))),z=Math.min(100,Math.max(1,Integer.parseInt(q.getOrDefault("pageSize","20"))));List<Object>args=new ArrayList<>(a);args.add(z);args.add((long)(p-1)*z);List<Map<String,Object>> records=new ArrayList<>();for(Map<String,Object> row:rows(select+where+sort+" limit ? offset ?",args.toArray()))records.add(map.apply(row));Map<String,Object>out=new LinkedHashMap<>();out.put("records",records);out.put("total",total);return out;}
- /** 将已有记录整理为分页结果。 */
- Map<String,Object> page(List<Map<String,Object>> list,Map<String,String>q){int p=Math.max(1,Integer.parseInt(q.getOrDefault("page","1"))),z=Math.min(100,Math.max(1,Integer.parseInt(q.getOrDefault("pageSize","20"))));Map<String,Object>r=new HashMap<>();r.put("total",list.size());r.put("records",list.subList(Math.min(list.size(),(p-1)*z),Math.min(list.size(),p*z)));return r;}
- /** 读取会员资料及当前员工有权查看的历史明细。 */
- @Override
- public Map<String,Object> detail(long id){admin(PermissionAction.MEMBER_READ,false);visible(id);Map<String,Object>o=new HashMap<>();o.put("member",displayMember(member(id,false),wide()));Map<String,String> q=new HashMap<>();q.put("pageSize","100");o.put("orders",history(id,"orders",q).get("records"));o.put("points",wide()?history(id,"points",q).get("records"):Collections.emptyList());o.put("wallet",wide()?history(id,"wallet",q).get("records"):Collections.emptyList());o.put("coupons",wide()?history(id,"coupons",q).get("records"):Collections.emptyList());return o;}
+    private Map<String, Object> emptyPage() {
+        return Map.of("total", 0L, "records", List.of());
+    }
+
+    @Override
+    public Map<String, Object> detail(long id) {
+        admin(PermissionAction.MEMBER_READ, false);
+        visible(id);
+        boolean assets = wide();
+        Map<String, Object> result = new HashMap<>();
+        result.put("member", new MemberProfileQuery(this, assets).requireMember(id));
+        Map<String, String> query = Map.of("pageSize", "100");
+        result.put("orders", readHistory(id, "orders", query).get("records"));
+        for (String type : List.of("points", "wallet", "coupons")) {
+            result.put(type, assets ? readHistory(id, type, query).get("records") : List.of());
+        }
+        return result;
+    }
  /** 读取已处理过的幂等请求结果并核对请求参数。 */
  boolean replay(String key,Object payload){String p=encode(payload);Map<String,Object>r=one("select * from member_operation_log where tenant_id=? and environment=? and operation_key=? for update",tenant(),env(),key);if(r!=null){if(!p.equals(s(r,"payload")))throw new IllegalArgumentException("相同请求号的参数不一致");return true;}db.update("insert into member_operation_log(tenant_id,environment,operation_key,payload) values(?,?,?,?)",tenant(),env(),key,p);return false;}
  /** 解析并校验会员操作的幂等请求编号。 */
@@ -144,12 +205,12 @@ public class MembershipServiceImpl implements MembershipOperations {
  public Map<String,Object> history(long id,String type,Map<String,String>q){member(id,false);return readHistory(id,type,q);}
  /** 读取当前用户自己的会员历史记录。 */
  @Override
- public Map<String,Object> ownHistory(String type,Map<String,String>q){Map<String,Object>m=own();if(m==null)return page(new ArrayList<>(),q);return history(n(m,"id"),type,q);}
+ public Map<String,Object> ownHistory(String type,Map<String,String>q){Map<String,Object>m=own();if(m==null)return emptyPage();return history(n(m,"id"),type,q);}
  /** 授权后读取管理端可见的会员历史记录。 */
  @Override
  public Map<String,Object> adminHistory(String type,Map<String,String>q){admin(PermissionAction.MEMBER_READ,true);Long id=has(q,"memberId")?Long.parseLong(q.get("memberId")):null;if(id!=null)member(id,false);return readHistory(id,type,q);}
  /** 根据记录类型选择会员历史查询。 */
- Map<String,Object> readHistory(Long id,String type,Map<String,String>q){String table="orders".equals(type)?"orders":"coupons".equals(type)?"member_coupon":"recharges".equals(type)?"member_recharge_order":"member_asset_ledger";boolean order="orders".equals(type),coupon="coupons".equals(type),recharge="recharges".equals(type);StringBuilder w=new StringBuilder(" from "+table+" h join member m on m.tenant_id=h.tenant_id and "+(order?"m.user_id=h.user_id":"m.id=h.member_id")+" where h.tenant_id=?");List<Object>a=new ArrayList<>();a.add(tenant());if(id!=null){w.append(" and m.id=?");a.add(id);}if(!order){w.append(" and h.environment=?");a.add(env());}if(!order&&!coupon&&!recharge)w.append(" and h.asset "+("points".equals(type)?"in":"not in")+" ('POINTS','POINTS_DEBT')");if(order&&RequestScope.current().getEmployeeId()!=null&&!wide()){Set<Long> ids=readableStores();if(ids.isEmpty())return page(Collections.emptyList(),q);w.append(" and h.store_id in (").append(String.join(",",Collections.nCopies(ids.size(),"?"))).append(")");a.addAll(ids);}if(has(q,"keyword")){w.append(" and (m.name like ? or m.member_no like ? or m.phone like ?)");for(int i=0;i<3;i++)a.add("%"+q.get("keyword")+"%");}dateFilters(w,a,q,order?"h.order_time":"h.create_time");if(coupon&&has(q,"status")){String status=q.get("status");if("EXPIRED".equals(status))w.append(" and (h.status='EXPIRED' or (h.status='AVAILABLE' and cast(JSON_UNQUOTE(JSON_EXTRACT(h.snapshot,'$.endTime')) as datetime)<CURRENT_TIMESTAMP))");else if("AVAILABLE".equals(status))w.append(" and h.status='AVAILABLE' and cast(JSON_UNQUOTE(JSON_EXTRACT(h.snapshot,'$.endTime')) as datetime)>=CURRENT_TIMESTAMP");else{w.append(" and h.status=?");a.add(status);}}return queryPage("select h.*,m.member_no,m.name member_name",w.toString()," order by h.id desc",a,q,r->{if(order)return camel(r);if(coupon)return couponDisplay(r);if(recharge)return rechargeDisplay(r);Map<String,Object>o=camel(r);boolean point=s(r,"asset").startsWith("POINTS");o.put("assetType",r.get("asset"));o.put("businessNo",r.get("business_key"));o.put("beforeValue",point?n(r,"before_amount"):yuan(n(r,"before_amount")));o.put("afterValue",point?n(r,"after_amount"):yuan(n(r,"after_amount")));o.put("delta",point?n(r,"delta"):yuan(n(r,"delta")));return o;});}
+ Map<String,Object> readHistory(Long id,String type,Map<String,String>q){String table="orders".equals(type)?"orders":"coupons".equals(type)?"member_coupon":"recharges".equals(type)?"member_recharge_order":"member_asset_ledger";boolean order="orders".equals(type),coupon="coupons".equals(type),recharge="recharges".equals(type);StringBuilder w=new StringBuilder(" from "+table+" h join member m on m.tenant_id=h.tenant_id and "+(order?"m.user_id=h.user_id":"m.id=h.member_id")+" where h.tenant_id=?");List<Object>a=new ArrayList<>();a.add(tenant());if(id!=null){w.append(" and m.id=?");a.add(id);}if(!order){w.append(" and h.environment=?");a.add(env());}if(!order&&!coupon&&!recharge)w.append(" and h.asset "+("points".equals(type)?"in":"not in")+" ('POINTS','POINTS_DEBT')");if(order&&RequestScope.current().getEmployeeId()!=null&&!wide()){Set<Long> ids=readableStores();if(ids.isEmpty())return emptyPage();w.append(" and h.store_id in (").append(String.join(",",Collections.nCopies(ids.size(),"?"))).append(")");a.addAll(ids);}if(has(q,"keyword")){w.append(" and (m.name like ? or m.member_no like ? or m.phone like ?)");for(int i=0;i<3;i++)a.add("%"+q.get("keyword")+"%");}dateFilters(w,a,q,order?"h.order_time":"h.create_time");if(coupon&&has(q,"status")){String status=q.get("status");if("EXPIRED".equals(status))w.append(" and (h.status='EXPIRED' or (h.status='AVAILABLE' and cast(JSON_UNQUOTE(JSON_EXTRACT(h.snapshot,'$.endTime')) as datetime)<CURRENT_TIMESTAMP))");else if("AVAILABLE".equals(status))w.append(" and h.status='AVAILABLE' and cast(JSON_UNQUOTE(JSON_EXTRACT(h.snapshot,'$.endTime')) as datetime)>=CURRENT_TIMESTAMP");else{w.append(" and h.status=?");a.add(status);}}return queryPage("select h.*,m.member_no,m.name member_name",w.toString()," order by h.id desc",a,q,r->{if(order)return camel(r);if(coupon)return couponDisplay(r);if(recharge)return rechargeDisplay(r);Map<String,Object>o=camel(r);boolean point=s(r,"asset").startsWith("POINTS");o.put("assetType",r.get("asset"));o.put("businessNo",r.get("business_key"));o.put("beforeValue",point?n(r,"before_amount"):yuan(n(r,"before_amount")));o.put("afterValue",point?n(r,"after_amount"):yuan(n(r,"after_amount")));o.put("delta",point?n(r,"delta"):yuan(n(r,"delta")));return o;});}
  /** 将会员充值记录转换为接口展示字段。 */
  Map<String,Object> rechargeDisplay(Map<String,Object>r){Map<String,Object>o=camel(r);o.put("amount",yuan(n(r,"amount")));o.put("giftAmount",yuan(n(r,"gift_amount")));o.put("paymentChannel",s(r,"environment"));o.put("refundEligible","SUCCESS".equals(s(r,"status"))&&n(r,"principal_remaining")==n(r,"amount")&&n(r,"gift_remaining")==n(r,"gift_amount")&&n(r,"principal_held")+n(r,"gift_held")==0);o.put("simulation","MOCK".equals(s(r,"environment")));return o;}
  /** 将优惠券模板或快照转换为展示字段。 */
@@ -178,7 +239,11 @@ public class MembershipServiceImpl implements MembershipOperations {
  @Transactional public void saveSettings(Map<String,Object>b){admin(PermissionAction.MEMBER_MANAGE,true);Map<String,Object>r=one("select * from member_rule where tenant_id=? for update",tenant());if(r==null)db.update("insert into member_rule(tenant_id) values(?)",tenant());int updated=db.update("update member_rule set earn_per_yuan=?,points_per_yuan=?,max_deduction_percent=?,allow_coupon_with_points=?,allow_coupon_with_level=?,version=version+1 where tenant_id=? and version=?",bounded(b,"earnPerYuan",1,0,10000),bounded(b,"pointsPerYuan",100,1,100000),bounded(b,"maxDeductionPercent",10,0,100),Boolean.parseBoolean(s(b,"allowCouponWithPoints"))?1:0,Boolean.parseBoolean(s(b,"allowCouponWithLevel"))?1:0,tenant(),val(b,"version",0));if(updated!=1)throw new IllegalArgumentException("设置已更新，请刷新");}
  /** 由管理员创建会员档案。 */
  @Override
- @Transactional public Map<String,Object> createAdmin(Map<String,Object>b){admin(PermissionAction.MEMBER_CREATE,true);return displayMember(member(createMember(b,null),false),true);}
+    @Transactional
+    public Map<String, Object> createAdmin(Map<String, Object> body) {
+        admin(PermissionAction.MEMBER_CREATE, true);
+        return new MemberProfileQuery(this, true).requireMember(createMember(body, null));
+    }
  /** 由管理员更新指定会员资料。 */
  @Override
  @Transactional public void updateAdmin(long id,Map<String,Object>b){admin(PermissionAction.MEMBER_UPDATE,true);update(id,b);}
