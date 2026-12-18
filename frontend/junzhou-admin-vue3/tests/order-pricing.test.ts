@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { orderBill } from '../src/utils/order.ts'
 
+test('delivery bills use historical store fees if pricing is absent and honor explicit zero', () => {
+  const delivery = { amount: 38, fulfillmentType: 'DELIVERY', storeSnapshot: '{"deliveryFee":"4.50"}' }
+  assert.deepEqual(orderBill(delivery), { goodsAmount: 33.5, packFee: 0, deliveryFee: 4.5, amount: 38 })
+  assert.equal(orderBill({ ...delivery, fulfillmentType: 'PICKUP' }).deliveryFee, 0)
+  assert.equal(orderBill({ ...delivery, pricingSnapshot: '{"deliveryFee":0}' }).deliveryFee, 0)
+  assert.equal(orderBill({ ...delivery, storeSnapshot: '{"deliveryFee":0}' }).deliveryFee, 0)
+  assert.equal(orderBill({ ...delivery, storeSnapshot: '{bad' }).deliveryFee, 6)
+})
+
 test('pickup and dine-in bills never invent a delivery charge if the snapshot is missing', () => {
   for (const fulfillmentType of ['PICKUP', 'DINE_IN']) {
     assert.deepEqual(orderBill({ amount: 38, fulfillmentType }), {

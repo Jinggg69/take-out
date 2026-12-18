@@ -96,6 +96,18 @@ class MyOrdersIsolationTest {
             .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value(0));
         assertNull(RequestScope.current());assertNull(BaseContext.getCurrentId());verifyNoInteractions(scopes);
     }
+    @Test void pickupAndDineInNeverInheritDeliveryFeeFromStoreDefaults() throws Exception {
+        for (String type : List.of("PICKUP", "DINE_IN")) {
+            db.update("update orders set fulfillment_type=?,store_snapshot=?,pricing_snapshot=null where id=101",
+                    type, "{\"deliveryFee\":4.50}");
+            session.clearCache();
+            assertEquals("0.00", detail(1,101).get("deliveryFee").asText());
+        }
+        db.update("update orders set fulfillment_type='DELIVERY' where id=101");
+        session.clearCache();
+        assertEquals("4.50", detail(1,101).get("deliveryFee").asText());
+    }
+
     @Test void pickupNumberIsVisibleToOwnerWithoutSeparateCredential() throws Exception {
         db.update("update orders set fulfillment_type='PICKUP',fulfillment_status='READY',status=3,pickup_number='1' where id=101");
         assertEquals("1", detail(1,101).path("pickupNumber").asText());

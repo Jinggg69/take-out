@@ -72,8 +72,9 @@ public class MyOrdersServiceImpl implements MyOrdersService {
         result.setGoodsAmount(money(first(decimal(pricing,"goodsAmount"),goods)));
         BigDecimal historicalPackFee=row.getHistoricalPackAmount()==null?null:BigDecimal.valueOf(row.getHistoricalPackAmount());
         result.setPackFee(money(first(decimal(pricing,"packFee"),historicalPackFee)));
-        result.setDeliveryFee(money(first(decimal(pricing,"deliveryFee"),decimal(store,"deliveryFee"))));
         String type=row.getFulfillmentType();boolean delivery=type==null || "DELIVERY".equals(type);
+        BigDecimal fallbackFee = delivery ? decimal(store, "deliveryFee") : BigDecimal.ZERO;
+        result.setDeliveryFee(money(first(decimal(pricing, "deliveryFee"), fallbackFee)));
         result.setContactName(delivery?text(row.getContactName(),row.getConsignee()):row.getContactName());
         result.setContactPhone(delivery?text(row.getContactPhone(),row.getPhone()):row.getContactPhone());
         result.setDeliveryAddress(delivery?row.getAddress():null);result.setRemark(row.getRemark());

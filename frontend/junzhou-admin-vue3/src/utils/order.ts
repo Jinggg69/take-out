@@ -82,12 +82,16 @@ export function orderPaymentBreakdown(order: Pick<OrderRecord, 'amount' | 'membe
   }
 }
 
-export function orderBill(order: Pick<OrderRecord, 'amount' | 'packAmount' | 'pricingSnapshot' | 'fulfillmentType'>) {
-  let snapshot: Record<string, unknown> = {}
+function readSnapshot(raw?: string | null): Record<string, unknown> {
   try {
-    const parsed: unknown = JSON.parse(order.pricingSnapshot || '{}')
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) snapshot = parsed as Record<string, unknown>
+    const parsed: unknown = JSON.parse(raw || '{}')
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>
   } catch { /* Orders created before pricing snapshots keep their legacy breakdown. */ }
+  return {}
+}
+
+export function orderBill(order: Pick<OrderRecord, 'amount' | 'packAmount' | 'pricingSnapshot' | 'storeSnapshot' | 'fulfillmentType'>) {
+  const snapshot = readSnapshot(order.pricingSnapshot)
   const monetary = (value: unknown) => {
     if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return undefined
     const number = Number(value)
@@ -96,7 +100,7 @@ export function orderBill(order: Pick<OrderRecord, 'amount' | 'packAmount' | 'pr
   const amount = monetary(snapshot.amount) ?? monetary(order.amount) ?? 0
   const packFee = monetary(snapshot.packFee) ?? monetary(order.packAmount) ?? 0
   const noDelivery = order.fulfillmentType === 'PICKUP' || order.fulfillmentType === 'DINE_IN'
-  const deliveryFee = monetary(snapshot.deliveryFee) ?? (noDelivery ? 0 : 6)
+  const deliveryFee = monetary(snapshot.deliveryFee) ?? (noDelivery ? 0 : monetary(readSnapshot(order.storeSnapshot).deliveryFee) ?? 6)
   const goodsAmount = monetary(snapshot.goodsAmount) ?? amount - packFee - deliveryFee
   return { goodsAmount, packFee, deliveryFee, amount }
 }

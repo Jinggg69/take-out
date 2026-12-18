@@ -20,6 +20,7 @@ export interface OrderRecord {
   orderDetailList?: OrderItem[]
   fulfillmentType?: string; fulfillmentStatus?: string; pickupNumber?: string; contactName?: string; contactPhone?: string; pickupVerifiedAt?: string; tableSnapshot?: string; diningSessionId?: string
   pricingSnapshot?: string | null
+  storeSnapshot?: string | null
   externalPayAmount?: number | string | null; membership?: OrderMembership | null; paymentChannel?: string
   payStatus?: number | string; refundStatus?: RefundStatus | string | null
 }
