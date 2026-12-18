@@ -124,19 +124,24 @@
 
 ### 1. 初始化数据库
 
-启动 MySQL，再用客户端连接，例如运行 `mysql -u root -p`。以下命令会创建 `junzhou_take_out` 并重建其中的表，仅在可重建的开发库中执行。已有数据库请按 [增量迁移说明](database/migrations/README.md)升级。
+启动 MySQL，在仓库根目录用客户端连接，例如运行 `mysql -u root -p`。以下命令仅适用于全新、可丢弃的本地模拟库，会创建 `junzhou_take_out` 并重建其中的表。请在同一个 MySQL 连接中依次执行，两个演示标识用于建立首店的模拟账户归属。
 
 ```sql
 SOURCE database/junzhou.sql;
+SET @legacy_payment_mchid = 'MOCK-LOCAL-STORE-1';
+SET @legacy_payment_appid = 'MOCK-LOCAL-APP-1';
 SOURCE database/migrations/20261103_02_payment_account.sql;
 SOURCE database/migrations/20261112_01_merchant_discovery.sql;
 ```
+
+已有库请按[增量迁移说明](database/migrations/README.md)升级，保留[原有账户身份](database/payment-account-stage2.md)。演示标识不能用于真实商户或历史订单。
 
 ### 2. 启动后端
 
 启动 Redis。将 `backend/junzhou-take-out/junzhou-server/src/main/resources/` 下的 [application-dev.example.yml](backend/junzhou-take-out/junzhou-server/src/main/resources/application-dev.example.yml) 复制为同目录的 `application-dev.yml`（已有配置可继续使用），配置 `DB_USERNAME`、`DB_PASSWORD`、`JWT_ADMIN_SECRET`、`JWT_USER_SECRET`。Redis 默认连接 `127.0.0.1:6379`，可通过 `REDIS_HOST`、`REDIS_PORT` 和 `REDIS_PASSWORD` 调整。
 
 ```powershell
+$env:PAYMENT_CHANNEL = 'mock'
 mvn -f backend/junzhou-take-out/pom.xml -DskipTests package
 java -jar backend/junzhou-take-out/junzhou-server/target/junzhou-server-1.0-SNAPSHOT.jar --spring.config.additional-location=file:./backend/junzhou-take-out/junzhou-server/src/main/resources/
 ```
@@ -169,6 +174,6 @@ npm run dev:mp-weixin
 | ------ | ----------------------------- | ---------------------------------------------- |
 | 后端   | 仓库根目录                    | `mvn -f backend/junzhou-take-out/pom.xml test` |
 | 管理端 | `frontend/junzhou-admin-vue3` | `npm run check`                                |
-| 小程序 | `weixin-uniapp`               | `npm run check`                                |
+| 小程序 | `weixin-uniapp`               | `npm run check`（自动使用预览域名）             |
 
 真实微信支付、退款通知和真机流程需使用对应的商户、域名和设备完成联调。生产配置与发布步骤见 [部署手册](deploy/README.md)。

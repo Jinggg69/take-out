@@ -69,7 +69,9 @@ npm run check
 npm run test:ui
 ```
 
-`npm test` 包含真实 Pinia、请求范围、异步选择、规格购物车、地址、报价重确认、原载荷重试、支付冷启动恢复与历史退款等行为回归。`npm run check` 顺序执行测试、微信构建和H5构建。
+`npm test` 包含真实 Pinia、请求范围、异步选择、规格购物车、地址、报价重确认、原载荷重试、支付冷启动恢复与历史退款等行为回归。`npm run check` 顺序执行测试、微信验证构建和 H5 构建。
+
+`npm run check:mp-weixin` 固定使用 `https://api.example.invalid`，输出到 `unpackage/dist/check/mp-weixin`，不需要配置域名。验证包仅用于检查编译结果。正式发布仍需设置 HTTPS 源站并执行 `npm run build:mp-weixin`。
 
 `test:ui` 使用本机 Chrome 和独立HTTP测试接口，覆盖商家/门店选择、四栏、规格加购、自取结算、模拟支付、订单详情、地址与跨商家购物车恢复；测试资料只存在于测试脚本，不进入应用。截图保存到 `../local-reports/vue3-ui`。
 

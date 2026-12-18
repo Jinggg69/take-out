@@ -10,7 +10,8 @@
     "build:h5": "node scripts/uni.mjs build -p h5",
     "test": "node --test tests/*.test.cjs components/app-discovery/screens.test.cjs",
     "test:ui": "npm run build:h5 && node tests/e2e-smoke.mjs",
-    "check": "npm test && npm run build:mp-weixin && npm run build:h5"
+    "check:mp-weixin": "node scripts/uni.mjs build -p mp-weixin --check && node scripts/check-mp-artifact.mjs --check",
+    "check": "npm test && npm run check:mp-weixin && npm run build:h5"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-alpha-5030620261106001",
